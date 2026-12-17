@@ -1,6 +1,6 @@
 # Datos macro: M2 por economía y tipos de cambio
 
-Outliners Charts sirve los símbolos macro que usan los indicadores de **M2 global** de TradingView,
+Trading Graph sirve los símbolos macro que usan los indicadores de **M2 global** de TradingView,
 con los mismos nombres, para que esos scripts funcionen sin cambios:
 
 | Símbolo | Qué es | Ejemplo |

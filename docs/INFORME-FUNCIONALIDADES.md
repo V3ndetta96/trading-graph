@@ -1,6 +1,6 @@
 # Informe de funcionalidades
 
-**Outliners Charts 1.0.0** · 16/12/2026 · Windows 10 · Google Chrome 159 · Node 24.13.0 · datos
+**Outliners Charts 1.0.0** (versión original, antes de convertirse en Trading Graph) · 16/12/2026 · Windows 10 · Google Chrome 159 · Node 24.13.0 · datos
 reales de Binance, Coinbase y Hyperliquid, y datos macro oficiales.
 
 Este informe dice qué hace la app y **cómo se comprobó** cada cosa. Hay tres niveles:
@@ -129,8 +129,7 @@ Detalle de compatibilidad: [COMPATIBILIDAD-PINE.md](COMPATIBILIDAD-PINE.md).
 | Autoguardado: símbolo, temporalidad, indicadores, scripts, dibujos, tema y editor | ✅ | Prueba 21 (recarga la página) |
 | Copia de seguridad: exportar e importar JSON | ✅ | Prueba 23. Los permisos del modo JavaScript no se exportan |
 | Tema oscuro (por defecto) y claro | ✅ | Prueba 34 |
-| Identidad de Outliners (brandbook 2025) | ✅ | Logo blanco sobre fondos oscuros y negro en el tema claro (prueba 34). Paleta verde de la marca, tipografía Montserrat en la interfaz, favicon y pantalla de carga con el logo vertical sobre el degradé. El gráfico mantiene una letra más angosta para que los precios entren en el eje |
-| Logo de Outliners en la marca de agua del gráfico | ✅ | Sondeo: aparece tenue sobre el nombre del símbolo, en cada panel del multi-gráfico, con el color del tema (blanco en el oscuro, oscuro en el claro), y también en la captura PNG. Se oculta junto con el nombre si se desactiva la marca de agua |
+| Identidad de Trading Graph | ✅ | Logo de velas, paleta oscura azul, tipografía Montserrat en la interfaz, favicon, íconos de la app y pantalla de carga. El gráfico mantiene una letra más angosta para que los precios entren en el eje. Sin marca de agua de fondo; queda solo la atribución de Vela que exige su licencia |
 | Íconos de las barras de herramientas | ✅ | Sondeo: más grandes y claros, como en TradingView (24 px en la barra de dibujo, 20 px arriba, 22 px a la derecha). La barra de dibujo se pliega y despliega bien |
 | Interfaz en español | ✅ | Además del paquete en español de Vela, la app traduce 116 textos que venían sin traducir, y el editor usa el paquete en español de Monaco |
 | Editor abajo con altura ajustable (arrastrando su borde), maximizable y ocultable; paneles laterales que se abren y se cierran | ✅ | Prueba 21 (el editor sigue abierto tras recargar); el ajuste de altura no tiene prueba propia |

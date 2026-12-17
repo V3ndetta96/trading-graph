@@ -4,7 +4,7 @@
 **Fecha de las pruebas**: 16/12/2026 · Windows 10 · Google Chrome 159 · datos reales de Binance y
 datos macro oficiales.
 
-Outliners Charts **no** es compatible al 100 % con TradingView. Ejecuta lo que PineTS 0.13.1
+Trading Graph **no** es compatible al 100 % con TradingView. Ejecuta lo que PineTS 0.13.1
 soporta; cuando un script usa algo que PineTS no tiene, muestra el error real del motor y ofrece
 **Adaptar con IA**. Nada de lo que aparece abajo como «funciona» se supuso: salió de las pruebas
 automáticas (`tests/app.spec.ts`) o de ejecutar los ejemplos incluidos.

@@ -3,8 +3,8 @@
 Plataforma de gráficos personal y gratuita, para uso propio. Basada en el proyecto de código abierto
 [Outliners Charts](https://github.com/outlinersclub-cpu/outliners-charts) (AGPL-3.0), con nombre,
 logo y paleta propios, tema oscuro y sin marca de agua de fondo en los gráficos.
-Corre 100 % en tu computadora (sin cuentas, sin servidores propios, sin claves de API) y usa datos
-públicos de mercado en tiempo real y datos macro oficiales.
+Corre en tu computadora y también como app en el celular (sin cuentas ni claves de API), con datos
+públicos de mercado en tiempo real y, en la versión de PC, datos macro oficiales.
 
 Está construida sobre proyectos de código abierto: **[Vela](https://velacharts.dev)** (motor de
 gráficos de LuxAlgo), **[PineTS](https://github.com/LuxAlgo/PineTS)** (ejecución de Pine Script en
@@ -81,25 +81,10 @@ Para publicar una versión nueva: `npm run build:pages` y subir la carpeta `dist
 - **Identidad de Trading Graph**: logo de velas (`src/brand/tg-isotipo.svg`, `public/favicon.svg`),
   tema oscuro azul por defecto (el claro sigue disponible con el botón del sol) y sin marca de agua.
 
-¿Prefieres construir tu propia versión desde cero? Usa el prompt para Claude Code de
-**[PROMPT-CLAUDE-CODE.md](PROMPT-CLAUDE-CODE.md)**.
-
 Detalle completo: [docs/INFORME-FUNCIONALIDADES.md](docs/INFORME-FUNCIONALIDADES.md) ·
 Compatibilidad Pine: [docs/COMPATIBILIDAD-PINE.md](docs/COMPATIBILIDAD-PINE.md) ·
 Datos macro: [docs/DATOS-MACRO.md](docs/DATOS-MACRO.md) ·
 Licencias: [docs/LICENCIAS.md](docs/LICENCIAS.md)
-
-## Flujo sugerido para el video
-
-1. Abrir con `INICIAR.bat` → arranca en **BTC/USDT 4h** con datos en vivo.
-2. Cambiar de temporalidad (4h → 1h → 1D) y de activo desde la **Lista de seguimiento**.
-3. **Indicadores** → buscar y agregar varios (RSI, MACD, Bollinger, EMA, VWAP…).
-4. Dibujar una **línea de tendencia** (grupo *Líneas*) y un **Fibonacci**.
-5. **Editor Pine** → *Abrir* → «Trading Graph Demo · Tendencia y señales» → *Ejecutar*.
-6. Pegar un indicador público de TradingView → *Ejecutar*. Si falla, *Adaptar con IA* → pegar el
-   prompt en ChatGPT o Claude → pegar la respuesta → *Ejecutar*.
-7. *Guardar* en **Mis indicadores**.
-8. Cerrar el navegador, volver a abrir <http://localhost:5173>: todo sigue ahí.
 
 ## Pruebas automáticas
 

@@ -17,7 +17,7 @@ bajo la misma licencia.
 | @zag-js/*, @floating-ui/*, acorn, acorn-walk, astring, marked, proxy-compare, csstype | — | MIT | Dependencias internas de Vela / PineTS / Monaco |
 | @internationalized/number, @swc/helpers | — | Apache-2.0 | Dependencias internas |
 | dompurify | — | MPL-2.0 o Apache-2.0 | Dependencia interna de Monaco |
-| [@fontsource-variable/montserrat](https://fontsource.org/fonts/montserrat) | 5.3.1 | SIL OFL-1.1 | Tipografía Montserrat (© The Montserrat Project Authors), la del brandbook de Outliners. Se incluye en la app; la licencia viaja en el paquete |
+| [@fontsource-variable/montserrat](https://fontsource.org/fonts/montserrat) | 5.3.1 | SIL OFL-1.1 | Tipografía Montserrat (© The Montserrat Project Authors). Se incluye en la app; la licencia viaja en el paquete |
 
 ## Herramientas de desarrollo (no se distribuyen en la app)
 
@@ -33,7 +33,7 @@ bajo la misma licencia.
 El archivo NOTICE de Vela exige mostrar una atribución visible a Vela en cada pantalla con
 gráficos. La aplicación **mantiene activada la marca de agua de Vela** (logotipo enlazado a
 <https://velacharts.dev>, abajo a la izquierda de cada gráfico) y además la nombra con enlace en
-«Acerca de Outliners Charts» (clic en el logotipo de la barra superior). No se ocultó ni se modificó.
+«Acerca de Trading Graph» (clic en el logotipo de la barra superior). No se ocultó ni se modificó.
 
 Texto del aviso, incluido aquí como exige la sección 4(d) de la licencia Apache 2.0:
 
