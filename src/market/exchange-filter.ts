@@ -65,6 +65,6 @@ export function registerExchangeFilter(): void {
     new MutationObserver(() => {
         if (queued) return;
         queued = true;
-        requestAnimationFrame(pass);
+        window.setTimeout(pass, 30); // a timer, not requestAnimationFrame: that one pauses in hidden pages
     }).observe(document.body, { childList: true, subtree: true });
 }
