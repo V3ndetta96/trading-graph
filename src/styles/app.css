@@ -1146,3 +1146,35 @@ html[data-oc-theme='light'] .vela-widget-topbar [data-action-id='oc.brand'] {
     overflow: auto;
     -webkit-text-size-adjust: 100%;
 }
+
+/* ══ Exchange chips in the symbol search (src/market/exchange-filter.ts) ══════════════ */
+.oc-ex-chips {
+    display: flex;
+    gap: 6px;
+    padding: 8px 0 2px;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+.oc-ex-chip {
+    flex: none;
+    padding: 5px 12px;
+    border: 1px solid var(--vela-border, #262c40);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--vela-fg-muted, #a9b0c4);
+    font: inherit;
+    font-size: 12.5px;
+    cursor: pointer;
+}
+.oc-ex-chip:hover {
+    background: var(--vela-hover, #1b2133);
+}
+.oc-ex-chip[aria-pressed='true'] {
+    border-color: var(--vela-accent, var(--oc-accent));
+    background: rgba(59, 130, 246, 0.22);
+    color: var(--vela-fg-bright, var(--vela-fg, #fff));
+}
+.vela-workspace[data-layout='mobile'] .oc-ex-chip {
+    padding: 8px 14px;
+    font-size: 14px;
+}

@@ -18,6 +18,8 @@ import { registerAppIcons } from './app/icons';
 import { registerStatus } from './app/status';
 import { WORKSPACE_KEY } from './app/storage';
 import { registerMobileMenu } from './app/mobile-menu';
+import { withParallelHistory } from './market/coinbase-fast';
+import { registerExchangeFilter } from './market/exchange-filter';
 import { THEME_IDS, registerThemeActions, registerThemes, themeMode } from './app/theme';
 import { registerAlerts } from './alerts/alerts';
 import { registerIndicatorPicker } from './indicators/picker';
@@ -49,6 +51,7 @@ registerStatus();
 registerBackup();
 registerHistoryAutoload();
 registerMobileMenu();
+registerExchangeFilter();
 
 const mode = themeMode();
 document.documentElement.dataset.ocTheme = mode;
@@ -68,7 +71,8 @@ const ws = new VelaWorkspace('#app', {
     autofocus: true,
     providers: {
         binance: () => withThreeDay(withFuturesStream(new BinanceProvider())),
-        coinbase: () => withThreeDay(new CoinbaseProvider()),
+        // Parallel history pages: Coinbase serves 300 candles per request (src/market/coinbase-fast.ts).
+        coinbase: () => withThreeDay(withParallelHistory(new CoinbaseProvider())),
         hyperliquid: () => withThreeDay(new HyperliquidProvider()),
         // Official M2 and exchange-rate series, as in TradingView's ECONOMICS:/FX:/FX_IDC:
         // symbols, downloaded by the local server (server/macro.ts).
