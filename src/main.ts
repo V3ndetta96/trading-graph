@@ -19,6 +19,7 @@ import { registerStatus } from './app/status';
 import { WORKSPACE_KEY } from './app/storage';
 import { registerMobileMenu } from './app/mobile-menu';
 import { withParallelHistory } from './market/coinbase-fast';
+import { withValidHistoryStart } from './market/hyperliquid-start';
 import { registerExchangeFilter } from './market/exchange-filter';
 import { THEME_IDS, registerThemeActions, registerThemes, themeMode } from './app/theme';
 import { registerAlerts } from './alerts/alerts';
@@ -73,7 +74,8 @@ const ws = new VelaWorkspace('#app', {
         binance: () => withThreeDay(withFuturesStream(new BinanceProvider())),
         // Parallel history pages: Coinbase serves 300 candles per request (src/market/coinbase-fast.ts).
         coinbase: () => withThreeDay(withParallelHistory(new CoinbaseProvider())),
-        hyperliquid: () => withThreeDay(new HyperliquidProvider()),
+        // Valid start date for 1W/1M history windows (src/market/hyperliquid-start.ts).
+        hyperliquid: () => withThreeDay(withValidHistoryStart(new HyperliquidProvider())),
         // Official M2 and exchange-rate series, as in TradingView's ECONOMICS:/FX:/FX_IDC:
         // symbols, downloaded by the local server (server/macro.ts).
         economics: () => new MacroProvider('economics'),
