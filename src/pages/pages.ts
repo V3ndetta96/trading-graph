@@ -10,6 +10,7 @@ import { load, save, WORKSPACE_KEY } from '../app/storage';
 import { h } from '../app/ui';
 import { addScript, appScripts, parseMeta, persistSoon } from '../pine/scripts';
 import { MINING_PAGE_SCRIPTS } from './mining-scripts';
+import { DERIV_PAGE_SCRIPTS } from './deriv-scripts';
 
 export interface PageSpec {
     id: string;
@@ -26,6 +27,12 @@ export const PAGES: readonly PageSpec[] = [
         title: 'Ciclo minero',
         description: 'Costo de producción de BTC sobre el precio, etapas del ciclo y Hash Ribbons.',
         initial: { symbol: 'BINANCE:BTCUSDT', timeframe: 'D', logScale: true, scripts: MINING_PAGE_SCRIPTS },
+    },
+    {
+        id: 'derivados',
+        title: 'Derivados',
+        description: 'Interés abierto y funding de Binance y Hyperliquid juntos, basis y CVD de spot y perpetuos.',
+        initial: { symbol: 'BINANCE:BTCUSDT.P', timeframe: '240', logScale: false, scripts: DERIV_PAGE_SCRIPTS },
     },
 ];
 

@@ -16,7 +16,7 @@ export interface LibraryScript {
     exampleKey?: string;
 }
 
-export const CATEGORIES = ['Tendencia', 'Momentum', 'Volatilidad', 'Volumen', 'Señales', 'Estrategias', 'Multi-timeframe', 'Ciclo minero', 'Otros'];
+export const CATEGORIES = ['Tendencia', 'Momentum', 'Volatilidad', 'Volumen', 'Señales', 'Estrategias', 'Multi-timeframe', 'Ciclo minero', 'Derivados', 'Otros'];
 
 const KEY = 'library';
 export const libraryChanged = new Emitter<void>();

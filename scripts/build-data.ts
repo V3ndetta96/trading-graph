@@ -1,7 +1,7 @@
 // Daily data job for the published app (GitHub Pages, phone included), run by
 // .github/workflows/datos-diarios.yml after the static build:
 //   node --experimental-strip-types scripts/build-data.ts <dir>
-// Downloads every series of the catalog (M2, exchange rates, Bitcoin mining) from its official
+// Downloads every series of the catalog (M2, exchange rates, Bitcoin mining, derivatives) from its official
 // free source and writes <dir>/<kind>-<code>.json, the same payload the PC version's local
 // server answers. <dir> should already hold yesterday's files: a source that fails today keeps
 // its last good copy (the app shows it as not updated) instead of disappearing.
@@ -9,6 +9,7 @@ import { readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { CHAIN_SERIES, FX_CURRENCIES, M2_SERIES } from '../src/market/macro-catalog.ts';
 import { downloadSeries, type SeriesKind } from '../server/macro.ts';
+import { buildDerivatives } from '../server/derivatives.ts';
 
 const dir = process.argv[2];
 if (!dir) {
@@ -58,14 +59,18 @@ if (missing.length) {
     }
 }
 
+// Derivatives history (Binance public files, Hyperliquid), updated from yesterday's copies.
+const deriv = await buildDerivatives(dir, (line) => console.log(line));
+
 const files = (await readdir(dir)).filter((f) => f.endsWith('.json') && f !== 'index.json');
 await writeFile(
     join(dir, 'index.json'),
-    JSON.stringify({ updatedAt: new Date().toISOString(), fresh: fresh.sort(), stale: stale.sort(), missing: missing.sort(), files: files.sort() }),
+    JSON.stringify({ updatedAt: new Date().toISOString(), fresh: fresh.sort(), stale: stale.sort(), missing: missing.sort(), derivFailed: deriv.failed, files: files.sort() }),
 );
 
 console.log(`Series nuevas: ${fresh.length} · sin actualizar (copia anterior): ${stale.length} · sin datos: ${missing.length} · ${Math.round((Date.now() - started) / 1000)} s`);
 if (stale.length) console.log(`Sin actualizar: ${stale.join(', ')}`);
 if (missing.length) console.log(`Sin datos: ${missing.join('\n  ')}`);
+if (deriv.failed.length) console.log(`Derivados con error: ${deriv.failed.join('\n  ')}`);
 // The job fails only when nothing at all could be published.
 if (!fresh.length && !stale.length) process.exit(1);

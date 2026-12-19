@@ -63,7 +63,7 @@ export function modeProblem(source: string, language: ScriptLanguage): string | 
 // operations such as "ECONOMICS:EUM2*FX:EURUSD"; exchange symbols cannot be combined that way.
 
 /** Exchanges the app has data for (its chart providers). */
-const DATA_SOURCES = ['BINANCE', 'COINBASE', 'HYPERLIQUID'];
+const DATA_SOURCES = ['BINANCE', 'COINBASE', 'HYPERLIQUID', 'DERIV'];
 const SECURITY_CALL = /request\.security(?:_lower_tf)?\s*\(\s*(?:symbol\s*=\s*)?(["'])((?:\\.|(?!\1).)*)\1/g;
 const SYMBOL_TOKEN = /([A-Za-z]\w*):([\w.!-]+(?::[\w.!-]+)?)/g;
 /** Operators of a symbol operation; `-` is left out, Coinbase pairs are written BTC-USD. */

@@ -202,7 +202,7 @@ function evaluate(node: Node, value: (kind: Kind, code: string) => number): numb
 
 // ── Timeframe grid ──────────────────────────────────────────────────────────────────────
 
-interface Grid {
+export interface Grid {
     /** Open time of the bar that contains `t`. */
     start(t: number): number;
     /** Open time of the bar after the one opening at `slot`. */
@@ -213,7 +213,7 @@ interface Grid {
 
 const fixed = (step: number): Grid => ({ start: (t) => Math.floor(t / step) * step, next: (s) => s + step, approx: step });
 
-function gridOf(timeframe: string): Grid {
+export function gridOf(timeframe: string): Grid {
     const m = /^(\d*)([a-zA-Z]?)$/.exec(timeframe.trim());
     const n = m && m[1] ? Number(m[1]) : 1;
     if (!m || !(n >= 1)) throw new Error(`Temporalidad no reconocida: ${timeframe}`);
@@ -253,7 +253,7 @@ function gridOf(timeframe: string): Grid {
 }
 
 /** The bar open times a request covers, oldest first, capped at MAX_BARS. */
-function slots(grid: Grid, range: BarRange): number[] {
+export function slots(grid: Grid, range: BarRange): number[] {
     const now = Date.now();
     const to = Math.min(range.to ?? now, now);
     const limit = Math.min(range.limit ?? MAX_BARS, MAX_BARS);
@@ -265,7 +265,7 @@ function slots(grid: Grid, range: BarRange): number[] {
 }
 
 /** Reads a series forward in time: the last value published before `end`. */
-function sampler(points: readonly Point[]): (end: number) => number {
+export function sampler(points: readonly Point[]): (end: number) => number {
     let i = -1;
     return (end) => {
         while (i + 1 < points.length && points[i + 1]![0] < end) i++;

@@ -6,6 +6,7 @@ import { HyperliquidProvider } from '@luxalgo/vela/providers/hyperliquid';
 import { withThreeDay } from './market/three-day';
 import { withFuturesStream } from './market/binance-futures';
 import { MacroProvider } from './market/macro';
+import { DerivProvider } from './market/derivatives';
 import { APP_FORMATTERS } from './app/number-format';
 import { registerHistoryAutoload } from './market/history';
 import { registerLocale } from '@luxalgo/vela/plugin';
@@ -89,6 +90,9 @@ const ws = new VelaWorkspace('#app', {
         fx: () => new MacroProvider('fx'),
         fx_idc: () => new MacroProvider('fx_idc'),
         mining: () => new MacroProvider('mining'),
+        // Open interest, funding, long/short, taker delta and liquidations of Binance and
+        // Hyperliquid: published history plus live figures (src/market/derivatives.ts).
+        deriv: () => new DerivProvider(),
     },
     // Both modes use the official, unmodified PineWorkerEngine; its worker is started inside
     // a sandboxed iframe (src/pine/sandbox.ts). One unit per language, so stopping a stuck

@@ -76,6 +76,10 @@ ningún servidor propio.
   el costo de producción de BTC sobre el precio (tres modelos y su franja), las etapas del ciclo
   según el halving y Hash Ribbons. Las bandas de Puell están en «Mis indicadores». Detalle y supuestos en
   [docs/CICLO-MINERO.md](docs/CICLO-MINERO.md).
+- **Página «Derivados»**: interés abierto y funding de Binance y Hyperliquid juntos, basis entre
+  perpetuo y spot, y CVD de spot y de perpetuos. Largos/cortos y liquidaciones en vivo están en
+  «Mis indicadores». Historia desde 2019–2021 con los archivos públicos de Binance; detalle en
+  [docs/DERIVADOS.md](docs/DERIVADOS.md).
 - **Herramientas de dibujo** de Vela: líneas, Fibonacci, patrones, mediciones, formas, texto,
   íconos, posiciones largas/cortas; imán, bloqueo, duplicar, deshacer/rehacer, ocultar, borrar todo.
 - **Indicadores**: los 108 nativos de Vela con buscador por nombre, siglas (RSI, MACD, VWAP…) y

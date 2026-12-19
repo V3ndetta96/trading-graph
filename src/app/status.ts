@@ -14,6 +14,7 @@ const PROVIDER: Record<string, string> = {
     fx: 'Divisas',
     fx_idc: 'Divisas',
     mining: 'Minería BTC',
+    deriv: 'Derivados',
 };
 const STALE_MS = 90_000;
 
