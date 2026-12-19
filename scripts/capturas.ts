@@ -121,7 +121,7 @@ function fundingOf(prem: Map<number, number>, from: number, to: number): Array<[
             sum += v * (i + 1);
             weights += i + 1;
         }
-        if (weights < 480 * 400) continue; // more than a few minutes missing
+        if (weights < 0.95 * (480 * 481) / 2) continue; // more than a few minutes missing
         const p = sum / weights;
         out.push([end, p + Math.max(-0.0005, Math.min(0.0005, 0.0001 - p))]);
     }

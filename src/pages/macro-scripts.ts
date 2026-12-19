@@ -151,6 +151,11 @@ plot(costRatio, "Precio / costo", display = display.data_window)
 plot(fund, "Funding (% anual)", display = display.data_window)
 plot(stCh, "Stablecoins, variación 30 días (%)", display = display.data_window)
 plot(liqCh, "Liquidez global, variación 30 días (%)", display = display.data_window)
+plot(oi / 1e9, "Interés abierto (miles de millones de USD)", display = display.data_window)
+plot(oiCh, "Interés abierto, variación 7 días (%)", display = display.data_window)
+plot(stables / 1e9, "Stablecoins (miles de millones de USD)", display = display.data_window)
+plot(stage, "Etapa del ciclo (1 a 5)", display = display.data_window)
+plot(minersDown ? 1 : 0, "Hash Ribbons en capitulación (1 = sí)", display = display.data_window)
 
 // ── Alertas: solo en velas en vivo, una vez por vela ──
 live = useAlerts and barstate.isrealtime

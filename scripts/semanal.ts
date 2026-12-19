@@ -66,19 +66,15 @@ const dayText = (t: number): string => `${new Date(t).getUTCDate()} de ${MONTHS[
 
 // ── Screenshots and the Tablero's table ────────────────────────────────────────────────────
 
-interface Table {
-    [row: string]: { value: string; note: string };
-}
+/** The Tablero's numbers: the «Lectura del día» rows of the data window, on the last candle. */
+type Table = Record<string, string>;
 
 async function readTable(p: Page): Promise<Table> {
     return p.evaluate(() => {
-        const out: Record<string, { value: string; note: string }> = {};
-        const host = [...document.querySelectorAll('table')].find((t) => t.textContent?.includes('Costo de producción'));
-        if (!host) return out;
-        for (const tr of host.querySelectorAll('tr')) {
-            const c = [...tr.querySelectorAll('td, th')].map((e) => (e.textContent ?? '').trim());
-            if (c[0]) out[c[0]] = { value: c[1] ?? '', note: c[2] ?? '' };
-        }
+        const ws = (window as unknown as { __ws: { chart: { renderer: { dataWindowReadout(): { groups: Array<{ name: string; rows: Array<{ label: string; value: string }> }> } | null } } } }).__ws;
+        const out: Record<string, string> = {};
+        const group = ws.chart.renderer.dataWindowReadout()?.groups.find((g) => g.name.includes('Lectura del día'));
+        for (const r of group?.rows ?? []) out[r.label] = r.value;
         return out;
     });
 }
@@ -119,11 +115,16 @@ async function shots(data: Awaited<ReturnType<typeof loadData>>): Promise<Table>
 
 // ── The week's numbers ─────────────────────────────────────────────────────────────────────
 
+/** A data-window value: «51.062,00» (es-AR), «0.93», «7,5K» or «−1,2». */
 const num = (s: string | undefined): number => {
-    const m = (s ?? '').replace(/,/g, '').replace('−', '-').match(/[-+]?\d+(\.\d+)?/);
-    return m ? Number(m[0]) : NaN;
+    let t = (s ?? '').replace(/\s/g, '').replace('−', '-');
+    const suffix = /[KMB]$/i.exec(t)?.[0]?.toUpperCase();
+    if (suffix) t = t.slice(0, -1);
+    t = t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t;
+    const v = Number(t);
+    return v * (suffix === 'K' ? 1e3 : suffix === 'M' ? 1e6 : suffix === 'B' ? 1e9 : 1);
 };
-const scale = (s: string): number => (/ B\b/.test(s) ? 1e12 : /mil M/.test(s) ? 1e9 : / M\b/.test(s) ? 1e6 : 1);
+const STAGES = ['Sin datos', 'Expansión post-halving', 'Zona de techo histórica', 'Bajista', 'Acumulación', 'Capitulación'];
 
 interface Clusters {
     mark: number;
@@ -184,18 +185,15 @@ async function main(): Promise<void> {
     const liq = await clusters();
     console.log('liquidaciones en Hyperliquid:', JSON.stringify(liq));
 
-    const row = (name: string) => Object.entries(table).find(([k]) => k.startsWith(name))?.[1];
-    const cost = num(row('Costo de producción')?.value);
-    const ratio = num(row('Costo de producción')?.note);
-    const stage = row('Etapa del ciclo')?.value ?? '';
-    const ribbons = row('Hash Ribbons')?.value ?? '';
-    const fundRow = row('Funding');
-    const fund = num(fundRow?.value);
-    const oiRow = row('Interés abierto');
-    const oiCh = num(oiRow?.note);
-    const stRow = row('Stablecoins');
-    const stables = num(stRow?.value) * scale(stRow?.value ?? '');
-    const stCh = num(stRow?.note);
+    const value = (start: string): number => num(Object.entries(table).find(([k]) => k.startsWith(start))?.[1]);
+    const cost = value('Costo de producción');
+    const ratio = value('Precio / costo');
+    const stage = STAGES[Math.round(value('Etapa del ciclo'))] ?? '';
+    const capitulation = value('Hash Ribbons') === 1;
+    const fund = value('Funding');
+    const oiCh = value('Interés abierto, variación');
+    const stables = value('Stablecoins (miles') * 1e9;
+    const stCh = value('Stablecoins, variación');
 
     const up = (v: number, m: string, f: string) => (v >= 0 ? m : f);
     const scenes: Array<Record<string, unknown>> = [];
@@ -217,16 +215,16 @@ async function main(): Promise<void> {
             `En Hyperliquid, la mayor bolsa de liquidaciones de largos está en ${priceWords(liq.long[0])}, un ${pctWords(dl)} abajo. Y la de cortos, en ${priceWords(liq.short[0])}, un ${pctWords(ds)} arriba. El precio suele ir a buscar esas zonas.`,
         );
     }
-    if (Number.isFinite(cost)) {
+    if (Number.isFinite(cost) && Number.isFinite(ratio)) {
         const vs = ratio < 1 ? 'está por debajo de ese costo' : ratio < 1.15 ? 'está apenas por encima de ese costo' : `está a ${decimalWords(Math.round(ratio * 2) / 2)} veces ese costo`;
         add(
             { image: 'ciclo-minero-celular.jpg', label: 'Ciclo minero', caption: `Costo de minar un BTC: ${usdText(cost)} USD. Etapa: ${stage}.`, from: [0, 130, 1082], to: [430, 330, 650] },
-            `Minar un bitcoin cuesta unos ${priceWords(cost)}, y el precio ${vs}. La etapa del ciclo es: ${stage}.${ribbons === 'Capitulación' ? ' Y los mineros están apagando equipos.' : ''}`,
+            `Minar un bitcoin cuesta unos ${priceWords(cost)}, y el precio ${vs}. La etapa del ciclo es: ${stage}.${capitulation ? ' Y los mineros están apagando equipos.' : ''}`,
         );
     }
     if (Number.isFinite(fund) && Number.isFinite(oiCh)) {
-        const note = fundRow?.note ?? '';
-        const reading = note === 'exceso de largos' ? ', con exceso de largos' : note === 'pagan los cortos' ? ': pagan los cortos' : note === 'algo alto' ? ', algo alto' : ', un nivel neutro';
+        // The same thresholds as the table: 30 % a year is an excess of longs, 10.95 % (the base rate) neutral.
+        const reading = fund >= 30 ? ', con exceso de largos' : fund < 0 ? ': pagan los cortos' : fund > 10.95 ? ', algo alto' : ', un nivel neutro';
         add(
             { image: 'derivados-celular.jpg', label: 'Derivados', caption: `Funding: ${pctText(fund)} anual. Interés abierto: ${pctText(oiCh)} en 7 días.`, from: [0, 150, 1082], to: [0, 840, 1082] },
             `El funding está en ${fund < 0 ? 'menos ' : ''}${pctWords(fund)} anual${reading}. Y el interés abierto ${up(oiCh, 'subió', 'bajó')} ${pctWords(oiCh)} en siete días.`,
