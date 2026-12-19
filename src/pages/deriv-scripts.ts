@@ -32,16 +32,16 @@ plot(change, "Variación en 24 h (%)", display = display.data_window)
 `;
 
 export const FUNDING_SCRIPT = `//@version=6
-indicator("Funding y basis", overlay = false, precision = 4)
-// Funding: lo que pagan los largos a los cortos (positivo) o al revés (negativo), en % cada 8 h,
-// promedio de Binance y Hyperliquid ponderado por su interés abierto. 0,01 % es el valor
-// neutro de Binance; muy por encima indica exceso de largos apalancados.
-// Basis (apagado por defecto, comparte la escala y es unas diez veces más grande): cuánto más
-// caro (o barato) está el perpetuo de Binance que el spot, en %, suavizado. También está como
-// indicador propio, «Basis perpetuo − spot», en Mis indicadores.
+indicator("Funding y basis", overlay = false)
+// Funding: lo que pagan los largos a los cortos (positivo) o al revés (negativo), promedio de
+// Binance y Hyperliquid ponderado por su interés abierto, anualizado (% por año: la tasa de cada
+// 8 h × 3 × 365). El neutro de Binance, 0,01 % cada 8 h, es un 10,95 % anual; muy por encima
+// indica exceso de largos apalancados. En la ventana de datos está también en % cada 8 h.
+// Basis (apagado por defecto): cuánto más caro (o barato) está el perpetuo de Binance que el
+// spot, en %, suavizado. También está como indicador propio en Mis indicadores.
 
-highFunding = input.float(0.03, "Funding alto (% cada 8 h)", step = 0.005)
-showBasis = input.bool(false, "Mostrar basis")
+highFunding = input.float(30.0, "Funding alto (% anual)", step = 1.0)
+showBasis = input.bool(false, "Mostrar basis (en %, sin anualizar)")
 basisLen  = input.int(6, "Suavizado del basis (velas)", minval = 1)
 ${COIN}
 
@@ -51,14 +51,17 @@ fundH = request.security("DERIV:" + coin + "_FUNDING_HL", timeframe.period, clos
 perp  = request.security("BINANCE:" + coin + "USDT.P", timeframe.period, close)
 spot  = request.security("BINANCE:" + coin + "USDT", timeframe.period, close)
 basis = ta.ema((perp / spot - 1) * 100, basisLen)
+// % cada 8 h → % anual
+yearly = fund * 3 * 365
 
-fundColor = fund >= highFunding ? #F6465D : fund > 0.01 ? #F5A623 : fund < 0 ? #2EBD85 : #9AA4B2
-plot(fund, "Funding agregado (% cada 8 h)", color = fundColor, style = plot.style_columns)
+fundColor = yearly >= highFunding ? #F6465D : yearly > 10.95 ? #F5A623 : yearly < 0 ? #2EBD85 : #9AA4B2
+plot(yearly, "Funding agregado (% anual)", color = fundColor, style = plot.style_columns)
 plot(showBasis ? basis : na, "Basis perpetuo − spot (%)", color = #60A5FA, linewidth = 2)
-hline(0.01, "Neutro de Binance (0,01 %)", color = color.new(#9AA4B2, 40), linestyle = hline.style_dotted)
+hline(10.95, "Neutro de Binance (10,95 % anual)", color = color.new(#9AA4B2, 40), linestyle = hline.style_dotted)
 hline(0, "Cero", color = color.new(#9AA4B2, 70))
-plot(fundB, "Funding Binance (% cada 8 h)", display = display.data_window)
-plot(fundH, "Funding Hyperliquid (% cada 8 h)", display = display.data_window)
+plot(fund, "Funding agregado (% cada 8 h)", display = display.data_window)
+plot(fundB * 3 * 365, "Funding Binance (% anual)", display = display.data_window)
+plot(fundH * 3 * 365, "Funding Hyperliquid (% anual)", display = display.data_window)
 plot(basis, "Basis suavizado (%)", display = display.data_window)
 `;
 
