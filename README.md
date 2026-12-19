@@ -110,6 +110,59 @@ Compatibilidad Pine: [docs/COMPATIBILIDAD-PINE.md](docs/COMPATIBILIDAD-PINE.md) 
 Datos macro: [docs/DATOS-MACRO.md](docs/DATOS-MACRO.md) ·
 Licencias: [docs/LICENCIAS.md](docs/LICENCIAS.md)
 
+## Tutorial rápido: cómo se leen las páginas
+
+Capturas con datos reales del 18/12/2026. La guía completa, con qué mide cada indicador, cómo leerlo
+y sus límites, está dentro de la app (**Página → Cómo se leen**) y en [public/guia.html](public/guia.html).
+Nada de esto es un consejo de inversión: son estimaciones para ordenar la información.
+
+### Ciclo minero: ¿caro o barato frente a lo que cuesta producirlo?
+
+![Página Ciclo minero](public/guia/ciclo-minero-escritorio.jpg)
+
+- **Costo de producción**: costo eléctrico de producir 1 BTC con la flota media (roja), con los equipos
+  nuevos (amarilla) y el piso por dificultad (blanca). El precio debajo de la roja significa mineros
+  a pérdida, una zona de capitulación. El 18/12 BTC estaba a 45.742, 0,9× el costo de 51.062.
+- **Etapas del ciclo**: el fondo de color según los meses desde el halving; «Capitulación» cuando el
+  precio está bajo el costo. El cuadro muestra la etapa, los días desde el halving y el precio / costo.
+- **Hash Ribbons** (abajo): la media de 30 días del hashrate debajo de la de 60 indica que los
+  mineros están apagando equipos. El cruce hacia arriba marca su recuperación.
+
+### Derivados: ¿cuánto apalancamiento hay y de qué lado?
+
+![Página Derivados](public/guia/derivados-escritorio.jpg)
+
+- **Interés abierto agregado** (Binance + Hyperliquid): sube cuando entra apalancamiento; una caída
+  brusca es una limpieza, como la del 4/12 (de ~9.000 M a ~7.000 M).
+- **Funding anual**: 10,95 % es neutral. Más de 30 % indica exceso de largos; negativo, que pagan los cortos.
+- **CVD de spot (azul) y de perpetuos (naranja)**: quién empuja. En la caída del 4/12 se desplomó el de
+  perpetuos con el spot casi quieto: la venta vino de los derivados.
+
+### Liquidez: ¿dónde están las liquidaciones?
+
+![Página Liquidez](public/guia/liquidez-escritorio.jpg)
+
+- **Mapa estimado**: brillante significa mucha plata que se liquidaría en ese precio (cortos arriba,
+  largos abajo). El precio suele ir a buscar esas zonas, y las que ya cruzó se borran.
+- **Perfil a la derecha**: las «montañas» son la liquidez de hoy en cada precio. Las líneas verde y
+  naranja acumulan desde el precio hacia afuera, con los totales junto al precio.
+- **Liquidaciones reales (Hyperliquid)**, en Indicadores → Liquidez: las posiciones de las 3000
+  cuentas más grandes, con una foto cada 6 horas.
+
+### Tablero: la lectura del día
+
+![Página Tablero](public/guia/tablero-escritorio.jpg)
+
+- **Lectura del día**: costo, etapa, Hash Ribbons, funding, interés abierto, stablecoins y liquidez
+  global en un cuadro, cada uno con su lectura en palabras.
+- **Oferta de stablecoins**: variación de 30 días (columnas) y de 7 (línea). Cuando crece, entra dinero a cripto.
+- **Liquidez global**: M2 de 21 economías + stablecoins, en billones de USD.
+- **Alertas**: con la app abierta en el Tablero, avisa cuando el precio cruza el costo, el funding se
+  dispara o se vuelve negativo, cambia la etapa o los mineros se recuperan.
+
+Las capturas se rehacen con la tarea manual **Capturas del tutorial** de GitHub Actions
+(`scripts/capturas.ts`), que las deja en la rama `capturas`.
+
 ## Pruebas automáticas
 
 ```bash
