@@ -27,6 +27,7 @@ const ICONS: Record<string, string> = {
     'oc-eye-off': '<path d="M2 2l12 12"/><path d="M6.6 4A6.6 6.6 0 0 1 8 3.5C12 3.5 14.5 8 14.5 8a12 12 0 0 1-2 2.6M9.9 12.2a6 6 0 0 1-1.9.3C4 12.5 1.5 8 1.5 8a12 12 0 0 1 2.5-3"/>',
     'oc-ai': '<path d="M8 1.8 9.3 5.6 13.2 7 9.3 8.4 8 12.2 6.7 8.4 2.8 7 6.7 5.6z"/><path d="M12.6 11.2l.6 1.6 1.6.6-1.6.6-.6 1.6-.6-1.6-1.6-.6 1.6-.6z"/>',
     'oc-status': '<circle cx="8" cy="8" r="3" fill="currentColor"/>',
+    'oc-pages': '<rect x="2" y="2.5" width="5" height="5" rx="1"/><rect x="9" y="2.5" width="5" height="5" rx="1"/><rect x="2" y="9.5" width="5" height="4" rx="1"/><rect x="9" y="9.5" width="5" height="4" rx="1"/>',
     'oc-indicators': '<path d="M1.5 11.5c1.6 0 2.2-7 4.2-7s2.4 7 4.4 7 2.6-4 4.4-4"/>',
 };
 

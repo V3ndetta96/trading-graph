@@ -16,11 +16,11 @@ import { setWorkspace } from './app/app';
 import { registerBackup } from './app/backup';
 import { registerAppIcons } from './app/icons';
 import { registerStatus } from './app/status';
-import { WORKSPACE_KEY } from './app/storage';
 import { registerMobileMenu } from './app/mobile-menu';
 import { withParallelHistory } from './market/coinbase-fast';
 import { withValidHistoryStart } from './market/hyperliquid-start';
 import { registerExchangeFilter } from './market/exchange-filter';
+import { currentPage, isFirstOpen, pageStorageKey, registerPages, setUpFirstOpen } from './pages/pages';
 import { THEME_IDS, registerThemeActions, registerThemes, themeMode } from './app/theme';
 import { registerAlerts } from './alerts/alerts';
 import { registerIndicatorPicker } from './indicators/picker';
@@ -53,14 +53,21 @@ registerBackup();
 registerHistoryAutoload();
 registerMobileMenu();
 registerExchangeFilter();
+registerPages();
 
 const mode = themeMode();
 document.documentElement.dataset.ocTheme = mode;
 
+// Each page (src/pages/pages.ts) is a workspace of its own, saved under its own key.
+const page = currentPage();
+const firstOpen = isFirstOpen(page);
+if (page.initial) document.title = `${page.title} · Trading Graph`;
+
 const ws = new VelaWorkspace('#app', {
     layout: '1',
-    symbol: 'BINANCE:BTCUSDT',
-    timeframe: '240',
+    symbol: page.initial?.symbol ?? 'BINANCE:BTCUSDT',
+    timeframe: page.initial?.timeframe ?? '240',
+    logScale: page.initial?.logScale ?? false,
     bars: 3000,
     live: true,
     // No background watermark (symbol/timeframe). Vela's small attribution link stays: its licence requires it.
@@ -93,17 +100,18 @@ const ws = new VelaWorkspace('#app', {
     defaultLanguage: 'pine',
     timeframes: ['1', '3', '5', '15', '30', '60', '120', '240', '360', '480', '720', 'D', '3D', 'W', 'M'],
     topbar: {
-        left: ['oc.brand', 'symbol', 'compare', 'timeframes', 'style', 'indicators', 'oc.editor', 'oc.replay', 'layout', 'undo-redo'],
+        left: ['oc.brand', 'oc.pages', 'symbol', 'compare', 'timeframes', 'style', 'indicators', 'oc.editor', 'oc.replay', 'layout', 'undo-redo'],
         right: ['oc.status', 'actions', 'alerts', 'oc.theme', 'oc.backup', 'screenshot', 'fullscreen'],
     },
     sidebar: { top: ['oc.watchlist', 'oc.alerts', 'oc.library', 'oc.tester', '|', 'objects', 'dataWindow'] },
-    persist: WORKSPACE_KEY,
+    persist: pageStorageKey(page),
 });
 setWorkspace(ws);
 onRestoreNotice((msg) => ws.toast(msg, 'info', 6000));
 if (bootNotice) ws.toast(bootNotice.message, bootNotice.kind, 6000);
 
 void ws.chart.ready().then(() => document.getElementById('oc-splash')?.remove());
+if (firstOpen) void setUpFirstOpen(ws, page);
 
 // Installable app (PWA): the service worker only caches the app's own files. Not in
 // development (npm run dev), where it would serve stale code.

@@ -72,6 +72,10 @@ ningún servidor propio.
   (`MINING:HASHRATE`, `MINING:DIFFICULTY`, `MINING:REWARD`, `MINING:FEES`, `MINING:SUBSIDY`), diarios
   desde el primer bloque, de la API pública de mempool.space. Sirven como símbolo del gráfico y en
   `request.security`.
+- **Página «Ciclo minero»** (botón **Páginas**): un gráfico aparte, con su propia configuración, con
+  el costo de producción de BTC sobre el precio (tres modelos y su franja), las etapas del ciclo
+  según el halving, Hash Ribbons y el múltiplo de Puell. Detalle y supuestos en
+  [docs/CICLO-MINERO.md](docs/CICLO-MINERO.md).
 - **Herramientas de dibujo** de Vela: líneas, Fibonacci, patrones, mediciones, formas, texto,
   íconos, posiciones largas/cortas; imán, bloqueo, duplicar, deshacer/rehacer, ocultar, borrar todo.
 - **Indicadores**: los 108 nativos de Vela con buscador por nombre, siglas (RSI, MACD, VWAP…) y

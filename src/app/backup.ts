@@ -7,6 +7,7 @@ import { Dialog } from '@luxalgo/vela/ui';
 import { VERSIONS, workspace } from './app';
 import { appKeys, downloadText, pickFile, WORKSPACE_KEY } from './storage';
 import { confirmDialog, h } from './ui';
+import { currentPage, extraPageKeys, pageStorageKey } from '../pages/pages';
 
 const NEVER = new Set(['jsConsent']);
 
@@ -17,7 +18,19 @@ export interface BackupFile {
     exportedAt: string;
     appVersion: string;
     workspace: unknown;
+    /** The other pages' workspaces (src/pages/pages.ts), by storage key. Older backups lack it. */
+    pages?: Record<string, unknown>;
     data: Record<string, unknown>;
+}
+
+/** A page's saved workspace: the live one for the page that is open, the stored one otherwise. */
+function storedWorkspace(key: string): unknown {
+    if (key === pageStorageKey(currentPage())) return workspace()?.getState() ?? null;
+    try {
+        return JSON.parse(localStorage.getItem(key) ?? 'null');
+    } catch {
+        return null;
+    }
 }
 
 export function buildBackup(): BackupFile {
@@ -36,7 +49,8 @@ export function buildBackup(): BackupFile {
         version: 1,
         exportedAt: new Date().toISOString(),
         appVersion: VERSIONS.app,
-        workspace: workspace()?.getState() ?? null,
+        workspace: storedWorkspace(WORKSPACE_KEY),
+        pages: Object.fromEntries(extraPageKeys().map((k) => [k, storedWorkspace(k)]).filter(([, v]) => v !== null)),
         data,
     };
 }
@@ -69,6 +83,11 @@ export function applyBackup(raw: unknown): string | null {
     }
     if (b.workspace) localStorage.setItem(WORKSPACE_KEY, JSON.stringify(b.workspace));
     else localStorage.removeItem(WORKSPACE_KEY);
+    for (const key of extraPageKeys()) {
+        const state = b.pages?.[key];
+        if (state && typeof state === 'object') localStorage.setItem(key, JSON.stringify(state));
+        else localStorage.removeItem(key);
+    }
     return null;
 }
 
@@ -98,6 +117,7 @@ export function runPendingBootAction(): { message: string; kind: 'success' | 'er
         if (action.kind === 'reset') {
             for (const key of appKeys()) localStorage.removeItem('oc.' + key);
             localStorage.removeItem(WORKSPACE_KEY);
+            for (const key of extraPageKeys()) localStorage.removeItem(key);
             return { message: 'Configuración restablecida.', kind: 'success' };
         }
         if (action.kind === 'import') {

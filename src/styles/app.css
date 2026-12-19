@@ -1178,3 +1178,30 @@ html[data-oc-theme='light'] .vela-widget-topbar [data-action-id='oc.brand'] {
     padding: 8px 14px;
     font-size: 14px;
 }
+
+/* pages (src/pages/pages.ts) */
+.oc-pages {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: min(420px, 80vw);
+}
+.oc-page-item {
+    display: block;
+    padding: 10px 12px;
+    border: 1px solid var(--vela-border, #262c40);
+    border-radius: var(--vela-radius-sm, 6px);
+    color: var(--vela-fg, #e6e9f2);
+    text-decoration: none;
+}
+.oc-page-item:hover {
+    background: var(--vela-hover, #1b2133);
+}
+.oc-page-item[aria-current='page'] {
+    border-color: var(--oc-accent);
+}
+.oc-page-item small {
+    display: block;
+    margin-top: 2px;
+    color: var(--vela-fg-muted, #8a93ad);
+}

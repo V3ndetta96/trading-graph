@@ -1,0 +1,103 @@
+// Pages: the main chart and themed pages (Ciclo minero…), each a workspace of its own with its
+// own saved state, so a page's indicators never touch the main chart's setup. The page is
+// in the address (`?pagina=ciclo-minero`); switching reloads the app on that address, which
+// also works in the installed app (PWA). A page opened for the first time starts with its
+// chart and indicators already set; after that it keeps what the user changes.
+import type { VelaWorkspace } from '@luxalgo/vela/workspace';
+import { registerWidgetAction, type WidgetContext } from '@luxalgo/vela/plugin';
+import { Dialog } from '@luxalgo/vela/ui';
+import { WORKSPACE_KEY } from '../app/storage';
+import { h } from '../app/ui';
+import { addScript, persistSoon } from '../pine/scripts';
+import { MINING_PAGE_SCRIPTS } from './mining-scripts';
+
+export interface PageSpec {
+    id: string;
+    title: string;
+    description: string;
+    /** First-open chart: symbol, timeframe, log scale and scripts. Absent for the main page. */
+    initial?: { symbol: string; timeframe: string; logScale: boolean; scripts: readonly { key: string; source: string }[] };
+}
+
+export const PAGES: readonly PageSpec[] = [
+    { id: 'principal', title: 'Gráfico principal', description: 'Tu gráfico de siempre, con tu configuración.' },
+    {
+        id: 'ciclo-minero',
+        title: 'Ciclo minero',
+        description: 'Costo de producción de BTC sobre el precio, etapas del ciclo, Hash Ribbons y múltiplo de Puell.',
+        initial: { symbol: 'BINANCE:BTCUSDT', timeframe: 'D', logScale: true, scripts: MINING_PAGE_SCRIPTS },
+    },
+];
+
+const MAIN = PAGES[0]!;
+
+/** The page in the address (unknown names fall back to the main chart). */
+export function currentPage(): PageSpec {
+    const id = new URLSearchParams(location.search).get('pagina');
+    return PAGES.find((p) => p.id === id) ?? MAIN;
+}
+
+/** Where a page's workspace is saved. The main chart keeps the key it always had. */
+export const pageStorageKey = (page: PageSpec): string => (page === MAIN ? WORKSPACE_KEY : `${WORKSPACE_KEY}:${page.id}`);
+
+/** Every page's storage key but the main one (for the backup and the reset). */
+export const extraPageKeys = (): string[] => PAGES.filter((p) => p !== MAIN).map(pageStorageKey);
+
+/** Whether this page has never been opened on this device (no saved workspace yet). */
+export function isFirstOpen(page: PageSpec): boolean {
+    try {
+        return localStorage.getItem(pageStorageKey(page)) === null;
+    } catch {
+        return false;
+    }
+}
+
+function urlOf(page: PageSpec): string {
+    const params = new URLSearchParams(location.search);
+    if (page === MAIN) params.delete('pagina');
+    else params.set('pagina', page.id);
+    const q = params.toString();
+    return `${location.pathname}${q ? `?${q}` : ''}${location.hash}`;
+}
+
+/** Adds the page's indicators on its first open, once the chart has data. */
+export async function setUpFirstOpen(ws: VelaWorkspace, page: PageSpec): Promise<void> {
+    if (!page.initial) return;
+    await ws.chart.ready();
+    for (const s of page.initial.scripts) {
+        const res = await addScript(ws.chart, s.source, { language: 'pine' });
+        if (!res.ok) ws.toast(`No se pudo agregar un indicador de la página: ${res.error}`, 'error', 8000);
+    }
+    persistSoon(ws.context()); // saved now, not only when the app closes
+}
+
+function pagesDialog(ctx: WidgetContext): void {
+    const here = currentPage();
+    const list = h('div.oc-pages');
+    for (const page of PAGES) {
+        const item = h(
+            'a.oc-page-item',
+            { href: urlOf(page), 'aria-current': page === here ? 'page' : undefined },
+            h('b', { text: page.title }),
+            h('small', { text: page.description }),
+        );
+        list.append(item);
+    }
+    list.append(h('p.oc-muted', { text: 'Cada página guarda su propia configuración: cambiar algo en una no toca las demás.' }));
+    const dlg = new Dialog({ title: 'Páginas', content: list, host: ctx.host, closeOnBackdrop: true, onOpenChange: (o) => !o && setTimeout(() => dlg.destroy(), 300) });
+    dlg.show();
+}
+
+export function registerPages(): void {
+    const here = currentPage();
+    registerWidgetAction({
+        id: 'oc.pages',
+        target: 'topbar',
+        align: 'left',
+        mobile: 'menu',
+        order: -900,
+        icon: 'oc-pages',
+        label: here === MAIN ? 'Páginas' : `Página: ${here.title}`,
+        run: (ctx) => pagesDialog(ctx),
+    });
+}
