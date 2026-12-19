@@ -259,6 +259,14 @@ function pagesDialog(ctx: WidgetContext): void {
             h('small', { text: 'Qué mide cada indicador, cómo leerlo, un ejemplo con datos reales y sus límites.' }),
         ),
     );
+    list.append(
+        h(
+            'a.oc-page-item.oc-page-guide',
+            { href: `${import.meta.env.BASE_URL}bienvenida.html` },
+            h('b', { text: 'Portada' }),
+            h('small', { text: 'La presentación de Trading Graph para quien no lo conoce: para mostrarla o compartirla.' }),
+        ),
+    );
     list.append(h('p.oc-muted', { text: 'Cada página guarda su propia configuración: cambiar algo en una no toca las demás.' }));
     const dlg = new Dialog({ title: 'Páginas', content: list, host: ctx.host, closeOnBackdrop: true, onOpenChange: (o) => !o && setTimeout(() => dlg.destroy(), 300) });
     dlg.show();

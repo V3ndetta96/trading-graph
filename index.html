@@ -14,6 +14,20 @@
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black" />
         <meta name="apple-mobile-web-app-title" content="Trading Graph" />
+        <script>
+            // First visit: the welcome page (public/bienvenida.html) instead of an empty chart.
+            // Not for someone who already used the app (anything saved), opened a page or link
+            // with parameters, or launched the installed app.
+            try {
+                var used = Object.keys(localStorage).some(function (k) {
+                    return k.indexOf('oc.') === 0 || k.indexOf('outliners-charts') === 0;
+                });
+                var installed = window.matchMedia && window.matchMedia('(display-mode: standalone)').matches;
+                if (!used && !installed && !location.search && !location.hash) location.replace('bienvenida.html');
+            } catch (e) {
+                /* no storage: straight to the app */
+            }
+        </script>
     </head>
     <body>
         <div id="app" aria-label="Trading Graph"></div>
