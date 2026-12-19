@@ -65,7 +65,9 @@ async function withHostSlot<T>(url: string, run: () => Promise<T>): Promise<T> {
 async function fetchText(url: string, accept = '*/*'): Promise<string> {
     return withHostSlot(url, async () => {
         let last: unknown;
-        for (let attempt = 0; attempt < 2; attempt++) {
+        for (let attempt = 0; attempt < 3; attempt++) {
+            // Some sources (FRED) refuse bursts with 403/429 for a few seconds: wait and ask again.
+            if (attempt) await new Promise((resolve) => setTimeout(resolve, attempt * 4000));
             try {
                 const res = await fetch(url, { headers: { 'User-Agent': UA, Accept: accept }, signal: AbortSignal.timeout(45_000) });
                 if (!res.ok) throw new Error(`HTTP ${res.status} de ${new URL(url).host}`);

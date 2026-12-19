@@ -46,6 +46,18 @@ async function worker(): Promise<void> {
 }
 await Promise.all(Array.from({ length: 6 }, worker));
 
+// Second pass, one at a time after a pause, for what failed (a source that refused the burst).
+if (missing.length) {
+    const retry = missing.splice(0).map((m) => m.split(' ')[0]!);
+    await new Promise((resolve) => setTimeout(resolve, 20_000));
+    for (const id of retry) {
+        const [kind, code] = id.split('-') as [SeriesKind, string];
+        queue.push([kind, code]);
+        await worker();
+        await new Promise((resolve) => setTimeout(resolve, 3000));
+    }
+}
+
 const files = (await readdir(dir)).filter((f) => f.endsWith('.json') && f !== 'index.json');
 await writeFile(
     join(dir, 'index.json'),
