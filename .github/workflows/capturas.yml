@@ -8,9 +8,13 @@ on:
   workflow_dispatch:
     inputs:
       funding:
-        description: 'Funding de BTCUSDT de este mes en Binance, [[tiempo, tasa], ...] (opcional: GitHub no llega a la API de Binance)'
+        description: 'Funding de BTCUSDT de este mes en Binance, [[tiempo, tasa], ...] (opcional: si falta, se reconstruye del archivo público)'
         required: false
         default: '[]'
+      idioma:
+        description: 'Idioma de la app en las capturas (es o en). En inglés quedan en la rama «capturas-en».'
+        required: false
+        default: 'es'
 
 permissions:
   contents: write
@@ -45,6 +49,7 @@ jobs:
         run: node --experimental-strip-types --no-warnings scripts/capturas.ts capturas
         env:
           FUNDING: ${{ inputs.funding }}
+          CAPTURE_LANG: ${{ inputs.idioma }}
 
       - uses: actions/upload-artifact@v4
         with:
@@ -54,9 +59,10 @@ jobs:
       - name: Dejar las capturas en la rama «capturas»
         run: |
           cd capturas
-          git init -q -b capturas
+          rama=$([ "${{ inputs.idioma }}" = en ] && echo capturas-en || echo capturas)
+          git init -q -b "$rama"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
           git commit -q -m "Capturas del tutorial ($(date -u +%Y-%m-%d))"
-          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" capturas
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "$rama"

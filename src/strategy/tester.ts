@@ -5,26 +5,27 @@ import type { IndicatorHandle, InputValue, ScriptRun, StrategyTrade, Vela } from
 import { registerSidePanel } from '@luxalgo/vela/plugin';
 import { h } from '../app/ui';
 import { parseMeta } from '../pine/scripts';
+import { DATE_LOCALE, NUMBER_LOCALE, t as L } from '../app/i18n';
 
-const money = (v: number): string => v.toLocaleString('es', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const pct = (v: number): string => `${v.toLocaleString('es', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} %`;
-const ratio = (v: number): string => v.toLocaleString('es', { minimumFractionDigits: 3, maximumFractionDigits: 3 });
-const when = (t: number): string => new Date(t).toLocaleString('es', { dateStyle: 'short', timeStyle: 'short' });
+const money = (v: number): string => v.toLocaleString(NUMBER_LOCALE, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const pct = (v: number): string => `${v.toLocaleString(NUMBER_LOCALE, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} %`;
+const ratio = (v: number): string => v.toLocaleString(NUMBER_LOCALE, { minimumFractionDigits: 3, maximumFractionDigits: 3 });
+const when = (t: number): string => new Date(t).toLocaleString(DATE_LOCALE, { dateStyle: 'short', timeStyle: 'short' });
 
 const PROP_KEYS = /^(initial_capital|commission_type|commission_value|default_qty_type|default_qty_value|slippage|pyramiding)$/;
 const PROP_LABELS: Record<string, string> = {
-    initial_capital: 'Capital inicial',
-    commission_type: 'Tipo de comisión',
-    commission_value: 'Valor de comisión',
-    default_qty_type: 'Tipo de tamaño de orden',
-    default_qty_value: 'Tamaño de orden',
+    initial_capital: L('Capital inicial', 'Initial capital'),
+    commission_type: L('Tipo de comisión', 'Commission type'),
+    commission_value: L('Valor de comisión', 'Commission value'),
+    default_qty_type: L('Tipo de tamaño de orden', 'Order size type'),
+    default_qty_value: L('Tamaño de orden', 'Order size'),
     slippage: 'Deslizamiento (ticks)',
-    pyramiding: 'Piramidación (entradas máx.)',
+    pyramiding: L('Piramidación (entradas máx.)', 'Pyramiding (max entries)'),
 };
 
 function equitySvg(initial: number, trades: readonly StrategyTrade[]): SVGSVGElement | HTMLElement {
     const closed = trades.filter((t) => !t.open && t.exit && typeof t.pnl === 'number').sort((a, b) => a.exit!.time - b.exit!.time);
-    if (closed.length < 2) return h('div.oc-empty', { text: 'La curva de capital aparece con 2 o más operaciones cerradas.' });
+    if (closed.length < 2) return h('div.oc-empty', { text: L('La curva de capital aparece con 2 o más operaciones cerradas.', 'The equity curve appears with 2 or more closed trades.') });
     const pts = [initial];
     for (const t of closed) pts.push(pts[pts.length - 1]! + t.pnl!);
     const W = 300;
@@ -38,7 +39,7 @@ function equitySvg(initial: number, trades: readonly StrategyTrade[]): SVGSVGEle
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
     svg.setAttribute('class', 'oc-equity');
     svg.setAttribute('role', 'img');
-    svg.setAttribute('aria-label', 'Curva de capital');
+    svg.setAttribute('aria-label', L('Curva de capital', 'Equity curve'));
     const base = document.createElementNS(ns, 'line');
     const y0 = (H - ((initial - min) / span) * (H - 6) - 3).toFixed(1);
     base.setAttribute('x1', '0');
@@ -83,7 +84,7 @@ function propEditor(handle: IndicatorHandle): HTMLElement | null {
 export function registerStrategyTester(): void {
     registerSidePanel({
         id: 'oc.tester',
-        title: 'Probador de estrategias',
+        title: L('Probador de estrategias', 'Strategy tester'),
         icon: 'oc-tester',
         order: 40,
         width: 380,
@@ -107,7 +108,7 @@ export function registerStrategyTester(): void {
                 const list = strategies();
                 content.replaceChildren();
                 if (!list.length) {
-                    content.append(h('div.oc-empty', { text: 'No hay estrategias en el gráfico. Agrega una (por ejemplo «Estrategia de ejemplo · Cruce EMA» desde Indicadores → Ejemplos) para ver sus resultados.' }));
+                    content.append(h('div.oc-empty', { text: L('No hay estrategias en el gráfico. Agrega una (por ejemplo «Estrategia de ejemplo · Cruce EMA» desde Indicadores → Ejemplos) para ver sus resultados.', 'There are no strategies on the chart. Add one (for example “Example strategy · EMA cross” from Indicators → Examples) to see its results.') }));
                     return;
                 }
                 if (!selected || !list.some((s) => s.id === selected)) selected = list[0]!.id;
@@ -122,56 +123,56 @@ export function registerStrategyTester(): void {
                 const run = last.get(handle.id);
                 const st = run?.strategy;
                 if (!run || !st) {
-                    content.append(h('div.oc-empty', { text: 'Esperando la ejecución de la estrategia…' }));
+                    content.append(h('div.oc-empty', { text: L('Esperando la ejecución de la estrategia…', 'Waiting for the strategy to run…') }));
                     return;
                 }
                 const trades = await run.trades();
                 const closed = trades.filter((t) => !t.open);
                 const total = st.wins + st.losses + st.even;
                 const metrics: Array<[string, string, string?]> = [
-                    ['Beneficio neto', `${money(st.netPnl)} (${pct((st.netPnl / st.initialCapital) * 100)})`, st.netPnl >= 0 ? 'up' : 'down'],
-                    ['Operaciones cerradas', String(total)],
-                    ['% ganadoras', total ? pct((st.wins / total) * 100) : '—'],
-                    ['Factor de beneficio', st.grossLoss !== 0 ? ratio(st.grossProfit / Math.abs(st.grossLoss)) : st.grossProfit > 0 ? '∞' : '—'],
-                    ['Drawdown máximo', money(st.maxDrawdown), 'down'],
-                    ['Ganancia bruta', money(st.grossProfit), 'up'],
-                    ['Pérdida bruta', money(st.grossLoss), 'down'],
-                    ['Capital inicial', money(st.initialCapital)],
-                    ['Capital actual', money(st.equity)],
-                    ['P&L abierto', money(st.openPnl), st.openPnl >= 0 ? 'up' : 'down'],
-                    ['Posición', st.position === 0 ? 'Sin posición' : `${st.position > 0 ? 'Larga' : 'Corta'} ${Math.abs(st.position)} @ ${money(st.avgPrice)}`],
+                    [L('Beneficio neto', 'Net profit'), `${money(st.netPnl)} (${pct((st.netPnl / st.initialCapital) * 100)})`, st.netPnl >= 0 ? 'up' : 'down'],
+                    [L('Operaciones cerradas', 'Closed trades'), String(total)],
+                    [L('% ganadoras', '% profitable'), total ? pct((st.wins / total) * 100) : '—'],
+                    [L('Factor de beneficio', 'Profit factor'), st.grossLoss !== 0 ? ratio(st.grossProfit / Math.abs(st.grossLoss)) : st.grossProfit > 0 ? '∞' : '—'],
+                    [L('Drawdown máximo', 'Max drawdown'), money(st.maxDrawdown), 'down'],
+                    [L('Ganancia bruta', 'Gross profit'), money(st.grossProfit), 'up'],
+                    [L('Pérdida bruta', 'Gross loss'), money(st.grossLoss), 'down'],
+                    [L('Capital inicial', 'Initial capital'), money(st.initialCapital)],
+                    [L('Capital actual', 'Current equity'), money(st.equity)],
+                    [L('P&L abierto', 'Open P&L'), money(st.openPnl), st.openPnl >= 0 ? 'up' : 'down'],
+                    [L('Posición', 'Position'), st.position === 0 ? L('Sin posición', 'Flat') : `${st.position > 0 ? L('Larga', 'Long') : L('Corta', 'Short')} ${Math.abs(st.position)} @ ${money(st.avgPrice)}`],
                 ];
                 if (typeof st.sharpe === 'number') metrics.push(['Sharpe', ratio(st.sharpe)]);
                 if (typeof st.sortino === 'number') metrics.push(['Sortino', ratio(st.sortino)]);
-                if (typeof st.buyHoldPct === 'number') metrics.push(['Comprar y mantener', pct(st.buyHoldPct)]);
+                if (typeof st.buyHoldPct === 'number') metrics.push([L('Comprar y mantener', 'Buy & hold'), pct(st.buyHoldPct)]);
                 const commissions = closed.reduce((s, t) => s + (t.commission ?? 0), 0);
-                if (closed.some((t) => typeof t.commission === 'number')) metrics.push(['Comisiones pagadas', money(commissions)]);
+                if (closed.some((t) => typeof t.commission === 'number')) metrics.push([L('Comisiones pagadas', 'Commissions paid'), money(commissions)]);
 
                 content.append(
                     h('div.oc-metrics', { 'data-testid': 'tester-metrics' }, ...metrics.map(([k, v, cls]) => h('div.oc-metric', {}, h('span', { text: k }), h(cls ? (`b.${cls}` as `b.${string}`) : 'b', { text: v })))),
-                    h('h4.oc-sub', { text: 'Curva de capital' }),
+                    h('h4.oc-sub', { text: L('Curva de capital', 'Equity curve') }),
                     equitySvg(st.initialCapital, trades),
                 );
                 const props = propEditor(handle);
-                if (props) content.append(h('h4.oc-sub', { text: 'Configuración (capital, tamaño, comisión)' }), props);
+                if (props) content.append(h('h4.oc-sub', { text: L('Configuración (capital, tamaño, comisión)', 'Settings (capital, size, commission)') }), props);
                 const table = h('table.oc-trades', { 'data-testid': 'tester-trades' });
-                table.append(h('tr', {}, ...['#', 'Lado', 'Entrada', 'Salida', 'Cant.', 'P&L'].map((t) => h('th', { text: t }))));
+                table.append(h('tr', {}, ...['#', L('Lado', 'Side'), L('Entrada', 'Entry'), L('Salida', 'Exit'), L('Cant.', 'Qty'), 'P&L'].map((t) => h('th', { text: t }))));
                 [...trades].reverse().slice(0, 300).forEach((t, i) => {
                     table.append(
                         h(
                             'tr',
                             {},
                             h('td', { text: String(trades.length - i) }),
-                            h('td', { text: t.side === 'long' ? 'Largo' : 'Corto' }),
+                            h('td', { text: t.side === 'long' ? L('Largo', 'Long') : L('Corto', 'Short') }),
                             h('td', { text: `${when(t.entry.time)} @ ${money(t.entry.price)}` }),
-                            h('td', { text: t.exit ? `${when(t.exit.time)} @ ${money(t.exit.price)}` : 'abierta' }),
+                            h('td', { text: t.exit ? `${when(t.exit.time)} @ ${money(t.exit.price)}` : L('abierta', 'open') }),
                             h('td', { text: String(t.qty) }),
                             h(`td.${(t.pnl ?? 0) >= 0 ? 'up' : 'down'}`, { text: typeof t.pnl === 'number' ? money(t.pnl) : '—' }),
                         ),
                     );
                 });
-                content.append(h('h4.oc-sub', { text: `Operaciones (${trades.length})` }), h('div.oc-table-wrap', {}, table));
-                content.append(h('p.oc-muted', { text: 'Resultados calculados por el motor de estrategias de PineTS sobre las velas cargadas en el gráfico. Un backtest no garantiza resultados futuros.' }));
+                content.append(h('h4.oc-sub', { text: `${L('Operaciones', 'Trades')} (${trades.length})` }), h('div.oc-table-wrap', {}, table));
+                content.append(h('p.oc-muted', { text: L('Resultados calculados por el motor de estrategias de PineTS sobre las velas cargadas en el gráfico. Un backtest no garantiza resultados futuros.', 'Results computed by the PineTS strategy engine on the candles loaded in the chart. A backtest does not guarantee future results.') }));
             }
 
             const schedule = (): void => {

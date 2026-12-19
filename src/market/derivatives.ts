@@ -12,6 +12,7 @@
 import type { BarRange, DataProvider, OHLCV, ProviderInfo, SymbolDescriptor, SymbolInfo } from '@luxalgo/vela';
 import { workspace } from '../app/app';
 import { gridOf, sampler, slots, type Grid } from './macro';
+import { t } from '../app/i18n';
 
 type Point = [time: number, value: number];
 
@@ -29,23 +30,23 @@ const TTL = 5 * MIN;
 const POLL = 60_000;
 
 export const DERIV_FIELDS: Record<string, { name: string; unit: string }> = {
-    OI: { name: 'Interés abierto agregado (Binance + Hyperliquid)', unit: 'USD' },
-    OI_BINANCE: { name: 'Interés abierto en Binance', unit: 'USD' },
-    OI_HL: { name: 'Interés abierto en Hyperliquid', unit: 'USD' },
-    FUNDING: { name: 'Funding agregado, ponderado por interés abierto', unit: '% cada 8 h' },
-    FUNDING_BINANCE: { name: 'Funding en Binance', unit: '% cada 8 h' },
-    FUNDING_HL: { name: 'Funding en Hyperliquid', unit: '% cada 8 h' },
-    LSR: { name: 'Relación largos/cortos de cuentas (Binance)', unit: 'largos / cortos' },
-    CVD_SPOT: { name: 'Delta de volumen agresivo en spot (Binance)', unit: 'USD por vela' },
-    CVD_PERP: { name: 'Delta de volumen agresivo en perpetuos (Binance)', unit: 'USD por vela' },
-    LIQ_LONG: { name: 'Liquidaciones de largos (Binance, en vivo)', unit: 'USD por vela' },
-    LIQ_SHORT: { name: 'Liquidaciones de cortos (Binance, en vivo)', unit: 'USD por vela' },
+    OI: { name: t('Interés abierto agregado (Binance + Hyperliquid)', 'Aggregated open interest (Binance + Hyperliquid)'), unit: 'USD' },
+    OI_BINANCE: { name: t('Interés abierto en Binance', 'Open interest on Binance'), unit: 'USD' },
+    OI_HL: { name: t('Interés abierto en Hyperliquid', 'Open interest on Hyperliquid'), unit: 'USD' },
+    FUNDING: { name: t('Funding agregado, ponderado por interés abierto', 'Aggregated funding, weighted by open interest'), unit: t('% cada 8 h', '% every 8 h') },
+    FUNDING_BINANCE: { name: t('Funding en Binance', 'Funding on Binance'), unit: t('% cada 8 h', '% every 8 h') },
+    FUNDING_HL: { name: t('Funding en Hyperliquid', 'Funding on Hyperliquid'), unit: t('% cada 8 h', '% every 8 h') },
+    LSR: { name: t('Relación largos/cortos de cuentas (Binance)', 'Long/short account ratio (Binance)'), unit: t('largos / cortos', 'longs / shorts') },
+    CVD_SPOT: { name: t('Delta de volumen agresivo en spot (Binance)', 'Aggressive volume delta on spot (Binance)'), unit: t('USD por vela', 'USD per candle') },
+    CVD_PERP: { name: t('Delta de volumen agresivo en perpetuos (Binance)', 'Aggressive volume delta on perpetuals (Binance)'), unit: t('USD por vela', 'USD per candle') },
+    LIQ_LONG: { name: t('Liquidaciones de largos (Binance, en vivo)', 'Long liquidations (Binance, live)'), unit: t('USD por vela', 'USD per candle') },
+    LIQ_SHORT: { name: t('Liquidaciones de cortos (Binance, en vivo)', 'Short liquidations (Binance, live)'), unit: t('USD por vela', 'USD per candle') },
 };
 const LISTED_COINS = ['BTC', 'ETH', 'SOL'];
 
 function parseTicker(ticker: string): { coin: string; field: string } {
     const m = /^([A-Z0-9]{2,12})_([A-Z_]+)$/.exec(ticker.trim().toUpperCase());
-    if (!m || !(m[2]! in DERIV_FIELDS)) throw new Error(`DERIV:${ticker} no existe (campos: ${Object.keys(DERIV_FIELDS).join(', ')})`);
+    if (!m || !(m[2]! in DERIV_FIELDS)) throw new Error(t(`DERIV:${ticker} no existe (campos: ${Object.keys(DERIV_FIELDS).join(', ')})`, `DERIV:${ticker} does not exist (fields: ${Object.keys(DERIV_FIELDS).join(', ')})`));
     return { coin: m[1]!, field: m[2]! };
 }
 
@@ -70,7 +71,7 @@ async function soft(what: string, load: () => Promise<Point[]>): Promise<Point[]
     } catch (err) {
         if (!told.has(what)) {
             told.add(what);
-            workspace()?.toast(`No se pudieron leer los datos en vivo de ${what}: ${err instanceof Error ? err.message : String(err)}. Se muestra el historial publicado.`, 'info', 10_000);
+            workspace()?.toast(t(`No se pudieron leer los datos en vivo de ${what}: ${err instanceof Error ? err.message : String(err)}. Se muestra el historial publicado.`, `Could not read live data from ${what}: ${err instanceof Error ? err.message : String(err)}. Showing the published history.`), 'info', 10_000);
         }
         return [];
     }
@@ -146,7 +147,7 @@ const hlNowLoad = (): Promise<void> =>
 
 /** Binance open interest in USD (published history + live), for the liquidation map. */
 export async function oiBinance(coin: string, grid: Grid): Promise<Point[]> {
-    const [pub, live] = await Promise.all([published(coin, 'OI_BINANCE'), soft('Binance (interés abierto)', () => binanceStats('openInterestHist', 'sumOpenInterestValue', coin, grid))]);
+    const [pub, live] = await Promise.all([published(coin, 'OI_BINANCE'), soft(t('Binance (interés abierto)', 'Binance (open interest)'), () => binanceStats('openInterestHist', 'sumOpenInterestValue', coin, grid))]);
     return merge(pub, live);
 }
 
@@ -170,7 +171,7 @@ async function fundingHl(coin: string): Promise<Point[]> {
 }
 
 async function lsr(coin: string, grid: Grid): Promise<Point[]> {
-    const [pub, live] = await Promise.all([published(coin, 'LSR'), soft('Binance (largos/cortos)', () => binanceStats('globalLongShortAccountRatio', 'longShortRatio', coin, grid))]);
+    const [pub, live] = await Promise.all([published(coin, 'LSR'), soft(t('Binance (largos/cortos)', 'Binance (longs/shorts)'), () => binanceStats('globalLongShortAccountRatio', 'longShortRatio', coin, grid))]);
     return merge(pub, live);
 }
 
@@ -283,7 +284,7 @@ export function preloadDeriv(symbol: string, timeframe: string): void {
 
 export class DerivProvider implements DataProvider {
     info(): ProviderInfo {
-        return { name: 'deriv', displayName: 'Derivados', capabilities: { enumerate: true, stream: true, symbolInfo: true } };
+        return { name: 'deriv', displayName: t('Derivados', 'Derivatives'), capabilities: { enumerate: true, stream: true, symbolInfo: true } };
     }
 
     async listSymbols(): Promise<SymbolDescriptor[]> {
@@ -344,7 +345,7 @@ export class DerivProvider implements DataProvider {
             case 'CVD_SPOT':
             case 'CVD_PERP':
                 return takerDelta(coin, field === 'CVD_PERP', timeframe, range).catch((err: unknown) => {
-                    void soft('Binance (velas)', () => Promise.reject(err));
+                    void soft(t('Binance (velas)', 'Binance (candles)'), () => Promise.reject(err));
                     return [];
                 });
             case 'LIQ_LONG':

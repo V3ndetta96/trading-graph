@@ -5,6 +5,7 @@
 // It stops when the exchange has no older data (`history:complete` reason 'genesis').
 import type { Vela } from '@luxalgo/vela';
 import { registerWidgetAttachment, type WidgetContext } from '@luxalgo/vela/plugin';
+import { NUMBER_LOCALE, t } from '../app/i18n';
 
 const MAX_BARS = 20_000;
 
@@ -25,7 +26,7 @@ export function registerHistoryAutoload(): void {
                 if (!depth || depth >= MAX_BARS) return;
                 const next = Math.min(MAX_BARS, depth * 2);
                 busy = true;
-                ctx.toast(`Cargando más historial (${next.toLocaleString('es')} velas)…`, 'info');
+                ctx.toast(t(`Cargando más historial (${next.toLocaleString(NUMBER_LOCALE)} velas)…`, `Loading more history (${next.toLocaleString(NUMBER_LOCALE)} candles)…`), 'info');
                 void chart
                     .setMarket({ bars: next, visibleRange: { from: range.from, to: range.to } })
                     .catch(() => undefined)

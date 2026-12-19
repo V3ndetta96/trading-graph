@@ -1,6 +1,7 @@
 // Watchlists: several named lists of symbols, starred favorites and the sort order.
 import { Emitter, load, save, uid } from '../app/storage';
 import { normalizeSymbol } from '../market/feed';
+import { t } from '../app/i18n';
 
 export interface WatchList {
     id: string;
@@ -23,10 +24,10 @@ const CRYPTO = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'XRPUSDT', 'HYPEUSDT
 export const TRADITIONAL: Array<{ symbol: string; label: string }> = [
     { symbol: 'HYPERLIQUID:xyz:SP500', label: 'S&P 500' },
     { symbol: 'HYPERLIQUID:xyz:XYZ100', label: 'Nasdaq 100' },
-    { symbol: 'HYPERLIQUID:xyz:DXY', label: 'Índice dólar (DXY)' },
-    { symbol: 'HYPERLIQUID:xyz:GOLD', label: 'Oro' },
-    { symbol: 'HYPERLIQUID:xyz:SILVER', label: 'Plata' },
-    { symbol: 'HYPERLIQUID:xyz:CL', label: 'Petróleo WTI' },
+    { symbol: 'HYPERLIQUID:xyz:DXY', label: t('Índice dólar (DXY)', 'US dollar index (DXY)') },
+    { symbol: 'HYPERLIQUID:xyz:GOLD', label: t('Oro', 'Gold') },
+    { symbol: 'HYPERLIQUID:xyz:SILVER', label: t('Plata', 'Silver') },
+    { symbol: 'HYPERLIQUID:xyz:CL', label: t('Petróleo WTI', 'WTI crude oil') },
     { symbol: 'HYPERLIQUID:xyz:EUR', label: 'EUR/USD' },
     { symbol: 'HYPERLIQUID:xyz:AAPL', label: 'Apple' },
     { symbol: 'HYPERLIQUID:xyz:NVDA', label: 'NVIDIA' },
@@ -36,9 +37,9 @@ export const TRADITIONAL: Array<{ symbol: string; label: string }> = [
 
 const DEFAULTS = (): State => ({
     lists: [
-        { id: 'crypto', name: 'Cripto principal', symbols: CRYPTO },
+        { id: 'crypto', name: t('Cripto principal', 'Top crypto'), symbols: CRYPTO },
         { id: 'perps', name: 'Perpetuos', symbols: ['BINANCE:BTCUSDT.P', 'BINANCE:ETHUSDT.P', 'BINANCE:SOLUSDT.P', 'HYPERLIQUID:BTC', 'HYPERLIQUID:ETH', 'HYPERLIQUID:HYPE', 'COINBASE:BTC-USD', 'COINBASE:ETH-USD'] },
-        { id: 'tradfi', name: 'Mercados tradicionales (HIP-3)', symbols: TRADITIONAL.map((t) => t.symbol) },
+        { id: 'tradfi', name: t('Mercados tradicionales (HIP-3)', 'Traditional markets (HIP-3)'), symbols: TRADITIONAL.map((t) => t.symbol) },
     ],
     activeId: 'crypto',
     favorites: ['BINANCE:BTCUSDT', 'BINANCE:ETHUSDT', 'BINANCE:SOLUSDT'],

@@ -3,8 +3,9 @@
 // the clipboard. No AI API is called: the user pastes it into the assistant of their choice.
 import { VERSIONS } from '../app/app';
 import { copyText } from '../app/storage';
+import { IS_EN, t } from '../app/i18n';
 
-export const AI_PROMPT_TEMPLATE = `Convierte el siguiente indicador de TradingView escrito en Pine Script a código compatible con PineTS de LuxAlgo.
+const AI_PROMPT_ES = `Convierte el siguiente indicador de TradingView escrito en Pine Script a código compatible con PineTS de LuxAlgo.
 
 Documentación oficial:
 
@@ -37,8 +38,44 @@ Error de ejecución:
 Código original:
 [INSERTAR AUTOMÁTICAMENTE]`;
 
+// The same prompt in English (the markers stay the same: they are only replaced).
+const AI_PROMPT_EN = `Convert the following TradingView indicator written in Pine Script to code compatible with LuxAlgo's PineTS.
+
+Official documentation:
+
+https://github.com/LuxAlgo/PineTS
+
+https://vela.dev/docs/pinets/getting-started/
+
+Check the documentation and the functions supported by the PineTS version given below.
+
+Requirements:
+
+- Keep the original mathematical calculations.
+- Keep the buy and sell signals.
+- Keep the conditions and configurable parameters.
+- Keep colors, lines, bands and visual elements where possible.
+- Respect the behavior of time series.
+- Do not introduce repainting or access to future data that did not exist originally.
+- Replace incompatible functions with equivalent implementations.
+- Do not invent functions that do not exist.
+- Do not use external dependencies.
+- Return the complete code, ready to paste and run in PineTS.
+- If some functionality cannot be reproduced faithfully, say so explicitly.
+
+PineTS version:
+[INSERTAR AUTOMÁTICAMENTE]
+
+Runtime error:
+[INSERTAR AUTOMÁTICAMENTE]
+
+Original code:
+[INSERTAR AUTOMÁTICAMENTE]`;
+
+export const AI_PROMPT_TEMPLATE = IS_EN ? AI_PROMPT_EN : AI_PROMPT_ES;
+
 const MARKER = '[INSERTAR AUTOMÁTICAMENTE]';
-export const NO_ERROR_TEXT = 'No se registró ningún error de ejecución (el script todavía no se ejecutó en Trading Graph).';
+export const NO_ERROR_TEXT = t('No se registró ningún error de ejecución (el script todavía no se ejecutó en Trading Graph).', 'No runtime error was recorded (the script has not run in Trading Graph yet).');
 
 export function buildAiPrompt(source: string, error: string | null): string {
     const values = [VERSIONS.pinets, error?.trim() || NO_ERROR_TEXT, source.replace(/\s+$/, '')];

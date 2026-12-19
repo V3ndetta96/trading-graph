@@ -8,6 +8,7 @@ import { Dialog } from '@luxalgo/vela/ui';
 import { load, save, uid, escapeHtml } from '../app/storage';
 import { MACRO_PREFIXES, M2_SERIES, macroSymbolSupported, type M2Series } from '../market/macro-catalog';
 import { HUNG_MS } from './sandbox';
+import { t } from '../app/i18n';
 
 export type ScriptLanguage = 'pine' | 'pinets-js';
 export const LANGUAGE_LABEL: Record<ScriptLanguage, string> = { pine: 'Pine Script', 'pinets-js': 'PineTS (JavaScript)' };
@@ -29,7 +30,7 @@ export function parseMeta(source: string): ScriptMeta {
         /(?<![\w.$])overlay\s*[:=]\s*true/.test(source) ||
         /^\s*indicator\s*\(\s*(["'`])(?:\\.|(?!\1).)*\1\s*,\s*(["'`])(?:\\.|(?!\2).)*\2\s*,\s*true\b/m.test(source);
     return {
-        title: decl ? decl[3]!.replace(/\\(.)/g, '$1').trim() || 'Sin título' : 'Sin título',
+        title: decl ? decl[3]!.replace(/\\(.)/g, '$1').trim() || t('Sin título', 'Untitled') : t('Sin título', 'Untitled'),
         overlay,
         kind: (decl?.[1] as ScriptMeta['kind']) ?? null,
         version: version ? Number(version[1]) : null,
@@ -38,19 +39,19 @@ export function parseMeta(source: string): ScriptMeta {
 
 /** Why `source` cannot run in `language`, in Spanish, or null when it can. */
 export function modeProblem(source: string, language: ScriptLanguage): string | null {
-    if (!source.trim()) return 'El editor está vacío.';
+    if (!source.trim()) return t('El editor está vacío.', 'The editor is empty.');
     const meta = parseMeta(source);
     if (language === 'pine') {
         if (meta.version === null) {
-            return 'Falta la línea «//@version=5» o «//@version=6» al comienzo del script. Si es código PineTS (JavaScript), cambia el modo a «PineTS (JavaScript)».';
+            return t('Falta la línea «//@version=5» o «//@version=6» al comienzo del script. Si es código PineTS (JavaScript), cambia el modo a «PineTS (JavaScript)».', 'The “//@version=5” or “//@version=6” line is missing at the start of the script. If this is PineTS (JavaScript) code, switch the mode to “PineTS (JavaScript)”.');
         }
         if (meta.version < 5) {
-            return `Pine Script v${meta.version} no es compatible con PineTS (solo v5 y v6). Usa «Adaptar con IA» para convertirlo.`;
+            return t(`Pine Script v${meta.version} no es compatible con PineTS (solo v5 y v6). Usa «Adaptar con IA» para convertirlo.`, `Pine Script v${meta.version} is not supported by PineTS (only v5 and v6). Use “Adapt with AI” to convert it.`);
         }
-        if (meta.kind === 'library') return 'Las librerías (library) no se pueden agregar al gráfico: se importan desde otro script.';
+        if (meta.kind === 'library') return t('Las librerías (library) no se pueden agregar al gráfico: se importan desde otro script.', 'Libraries (library) cannot be added to the chart: they are imported from another script.');
         return null;
     }
-    if (meta.version !== null) return 'Este código es Pine Script (tiene //@version). Cambia el modo a «Pine Script».';
+    if (meta.version !== null) return t('Este código es Pine Script (tiene //@version). Cambia el modo a «Pine Script».', 'This code is Pine Script (it has //@version). Switch the mode to “Pine Script”.');
     return null;
 }
 
@@ -137,22 +138,33 @@ export function dataWarning(source: string): string | null {
     if (!missing.length && !operations.length) return null;
     const parts: string[] = [];
     if (missing.length) {
-        const list = missing.length > 8 ? `${missing.slice(0, 8).join(', ')} y ${missing.length - 8} más` : missing.join(', ');
+        const list = missing.length > 8 ? `${missing.slice(0, 8).join(', ')} ${t('y', 'and')} ${missing.length - 8} ${t('más', 'more')}` : missing.join(', ');
         const hip3 = missing.some((s) => /^HYPERLIQUID:/i.test(s))
-            ? ' Los mercados HIP-3 (HYPERLIQUID:xyz:…) se pueden abrir en el gráfico, pero no pedir con request.security.'
+            ? t(' Los mercados HIP-3 (HYPERLIQUID:xyz:…) se pueden abrir en el gráfico, pero no pedir con request.security.', ' HIP-3 markets (HYPERLIQUID:xyz:…) can be opened on the chart, but not requested with request.security.')
             : '';
         parts.push(
-            `Este script pide datos que Trading Graph no tiene: ${list}. Aquí hay datos de Binance, Coinbase y Hyperliquid, ` +
-                `el M2 de ${M2_SERIES.length} economías (ECONOMICS:), tipos de cambio diarios (FX:, FX_IDC:), minería de Bitcoin (MINING:), ` +
-                `stablecoins (STABLE:) y derivados (DERIV:), ` +
-                `así que esas series quedan vacías y lo que dependa de ellas no se dibuja (no es un problema de escala). ` +
-                `Si el mismo par cotiza en Binance (por ejemplo BYBIT:BTCUSDT), se usan los datos de Binance.${hip3}`,
+            t(
+                `Este script pide datos que Trading Graph no tiene: ${list}. Aquí hay datos de Binance, Coinbase y Hyperliquid, ` +
+                    `el M2 de ${M2_SERIES.length} economías (ECONOMICS:), tipos de cambio diarios (FX:, FX_IDC:), minería de Bitcoin (MINING:), ` +
+                    `stablecoins (STABLE:) y derivados (DERIV:), ` +
+                    `así que esas series quedan vacías y lo que dependa de ellas no se dibuja (no es un problema de escala). ` +
+                    `Si el mismo par cotiza en Binance (por ejemplo BYBIT:BTCUSDT), se usan los datos de Binance.${hip3}`,
+                `This script asks for data Trading Graph does not have: ${list}. Available here: Binance, Coinbase and Hyperliquid, ` +
+                    `the M2 of ${M2_SERIES.length} economies (ECONOMICS:), daily exchange rates (FX:, FX_IDC:), Bitcoin mining (MINING:), ` +
+                    `stablecoins (STABLE:) and derivatives (DERIV:), ` +
+                    `so those series stay empty and whatever depends on them is not drawn (it is not a scale problem). ` +
+                    `If the same pair trades on Binance (for example BYBIT:BTCUSDT), Binance data is used.${hip3}`,
+            ),
         );
     }
     if (operations.length) {
         parts.push(
-            `Las operaciones entre símbolos de exchanges (${operations.slice(0, 3).join(', ')}) no están disponibles: ` +
-                `solo se pueden combinar datos macro (ECONOMICS:, FX:, FX_IDC:, MINING:, STABLE:), como en ECONOMICS:EUM2*FX:EURUSD.`,
+            t(
+                `Las operaciones entre símbolos de exchanges (${operations.slice(0, 3).join(', ')}) no están disponibles: ` +
+                    `solo se pueden combinar datos macro (ECONOMICS:, FX:, FX_IDC:, MINING:, STABLE:), como en ECONOMICS:EUM2*FX:EURUSD.`,
+                `Operations between exchange symbols (${operations.slice(0, 3).join(', ')}) are not available: ` +
+                    `only macro data can be combined (ECONOMICS:, FX:, FX_IDC:, MINING:, STABLE:), as in ECONOMICS:EUM2*FX:EURUSD.`,
+            ),
         );
     }
     return parts.join(' ');
@@ -172,12 +184,12 @@ export function macroNote(source: string, detailed: boolean): string | null {
     const approx = macroApproximations(source);
     if (!approx.length) return null;
     const codes = (list: M2Series[]): string =>
-        list.length > 1 ? `${list.slice(0, -1).map((s) => s.code).join(', ')} y ${list.at(-1)!.code}` : list[0]!.code;
-    if (!detailed) return `${codes(approx)} ${approx.length > 1 ? 'son aproximaciones' : 'es una aproximación'} (detalle en docs/DATOS-MACRO.md).`;
+        list.length > 1 ? `${list.slice(0, -1).map((s) => s.code).join(', ')} ${t('y', 'and')} ${list.at(-1)!.code}` : list[0]!.code;
+    if (!detailed) return `${codes(approx)} ${approx.length > 1 ? t('son aproximaciones', 'are approximations') : t('es una aproximación', 'is an approximation')} (${t('detalle en', 'details in')} docs/DATOS-MACRO.md).`;
     const groups = new Map<string, M2Series[]>();
     for (const s of approx) groups.set(s.approx!, [...(groups.get(s.approx!) ?? []), s]);
-    const parts = [...groups].map(([what, list]) => `${codes(list)} ${list.length > 1 ? 'usan' : 'usa'} ${what}`);
-    return `Datos macro aproximados (no hay una fuente oficial gratuita y sin clave con el M2 exacto): ${parts.join('; ')}. Detalle en docs/DATOS-MACRO.md.`;
+    const parts = [...groups].map(([what, list]) => `${codes(list)} ${list.length > 1 ? t('usan', 'use') : t('usa', 'uses')} ${what}`);
+    return t(`Datos macro aproximados (no hay una fuente oficial gratuita y sin clave con el M2 exacto): ${parts.join('; ')}. Detalle en docs/DATOS-MACRO.md.`, `Approximate macro data (there is no free, keyless official source with the exact M2): ${parts.join('; ')}. Details in docs/DATOS-MACRO.md.`);
 }
 
 // ── Consent for the JavaScript mode ─────────────────────────────────────────────────────
@@ -210,22 +222,32 @@ export async function ensureConsent(host: HTMLElement, source: string, title: st
         let decided = false;
         const body = document.createElement('div');
         body.className = 'oc-consent';
-        body.innerHTML = `
+        body.innerHTML = t(
+            `
           <p><b>«${escapeHtml(title)}»</b> es código JavaScript (sintaxis PineTS). Ejecutar JavaScript significa ejecutar un programa arbitrario.</p>
           <ul>
             <li>Se ejecuta en un entorno aislado: <b>sin acceso a la red</b>, sin acceso a los datos guardados de la app, a archivos, cookies ni credenciales.</li>
             <li>Solo recibe las velas del gráfico y devuelve gráficos.</li>
             <li>Puedes detenerlo en cualquier momento con «Detener»; si queda bloqueado más de ${HUNG_MS / 1000} s se detiene solo.</li>
           </ul>
-          <p class="oc-muted">Ejecuta solo código que entiendas o de fuentes en las que confíes. El permiso vale para este código exacto: si lo modificas, se volverá a pedir.</p>`;
+          <p class="oc-muted">Ejecuta solo código que entiendas o de fuentes en las que confíes. El permiso vale para este código exacto: si lo modificas, se volverá a pedir.</p>`,
+            `
+          <p><b>“${escapeHtml(title)}”</b> is JavaScript code (PineTS syntax). Running JavaScript means running an arbitrary program.</p>
+          <ul>
+            <li>It runs in an isolated sandbox: <b>no network access</b>, no access to the app's saved data, files, cookies or credentials.</li>
+            <li>It only receives the chart's candles and returns plots.</li>
+            <li>You can stop it at any time with “Stop”; if it hangs for more than ${HUNG_MS / 1000} s it stops by itself.</li>
+          </ul>
+          <p class="oc-muted">Only run code you understand or from sources you trust. The permission covers this exact code: if you change it, you will be asked again.</p>`,
+        );
         const footer = document.createElement('div');
         footer.className = 'oc-dialog-actions';
         const cancel = document.createElement('button');
         cancel.className = 'oc-btn';
-        cancel.textContent = 'Cancelar';
+        cancel.textContent = t('Cancelar', 'Cancel');
         const ok = document.createElement('button');
         ok.className = 'oc-btn oc-btn-danger';
-        ok.textContent = 'Entiendo el riesgo, ejecutar';
+        ok.textContent = t('Entiendo el riesgo, ejecutar', 'I understand the risk, run it');
         footer.append(cancel, ok);
         const finish = (value: boolean): void => {
             if (decided) return;
@@ -236,7 +258,7 @@ export async function ensureConsent(host: HTMLElement, source: string, title: st
             else resolve(false);
         };
         const dlg = new Dialog({
-            title: 'Permiso para ejecutar JavaScript',
+            title: t('Permiso para ejecutar JavaScript', 'Permission to run JavaScript'),
             content: body,
             footer,
             host,
@@ -290,14 +312,14 @@ export async function addScript(chart: Vela, source: string, opts: AddScriptOpti
         if (opts.libId) libLinks.set(res.handle.id, opts.libId);
         return { ok: true, handle: res.handle, error: null };
     }
-    return { ok: false, handle: null, error: res.error?.message ?? 'Error desconocido al ejecutar el script.' };
+    return { ok: false, handle: null, error: res.error?.message ?? t('Error desconocido al ejecutar el script.', 'Unknown error while running the script.') };
 }
 
 export async function updateScript(handle: IndicatorHandle, source: string): Promise<AddScriptResult> {
     const problem = modeProblem(source, (handle.language as ScriptLanguage) ?? 'pine');
     if (problem) return { ok: false, handle, error: problem };
     const res = await handle.updateCode(source);
-    return res.ok ? { ok: true, handle, error: null } : { ok: false, handle, error: res.error?.message ?? 'No se pudo actualizar el indicador.' };
+    return res.ok ? { ok: true, handle, error: null } : { ok: false, handle, error: res.error?.message ?? t('No se pudo actualizar el indicador.', 'The indicator could not be updated.') };
 }
 
 export const appScripts = (chart: Vela): IndicatorHandle[] =>
@@ -348,7 +370,7 @@ export function registerScriptPersistence(): void {
                     if (!raw || typeof raw.source !== 'string' || typeof raw.id !== 'string' || live.has(raw.id)) continue;
                     const language: ScriptLanguage = raw.language === 'pinets-js' ? 'pinets-js' : 'pine';
                     if (language === 'pinets-js' && !(await hasConsent(raw.source))) {
-                        restoreNotice?.(`No se restauró «${parseMeta(raw.source).title}»: el código JavaScript necesita tu permiso. Ábrelo desde el editor.`);
+                        restoreNotice?.(t(`No se restauró «${parseMeta(raw.source).title}»: el código JavaScript necesita tu permiso. Ábrelo desde el editor.`, `“${parseMeta(raw.source).title}” was not restored: its JavaScript code needs your permission. Open it from the editor.`));
                         continue;
                     }
                     const source = raw.source;
@@ -361,7 +383,7 @@ export function registerScriptPersistence(): void {
                             libId: typeof raw.libId === 'string' ? raw.libId : undefined,
                         }).then((res) => {
                             if (res.ok && res.handle && raw.visible === false) res.handle.setVisible(false);
-                            if (!res.ok) restoreNotice?.(`No se pudo restaurar «${parseMeta(source).title}»: ${res.error}`);
+                            if (!res.ok) restoreNotice?.(t(`No se pudo restaurar «${parseMeta(source).title}»: ${res.error}`, `“${parseMeta(source).title}” could not be restored: ${res.error}`));
                         }),
                     );
                 }

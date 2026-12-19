@@ -1,6 +1,7 @@
 // Pine Script support for Monaco: syntax highlighting (Monarch), indentation rules,
 // completions for keywords / built-ins / namespace members, and the app's editor themes.
 import type * as Monaco from 'monaco-editor';
+import { t } from '../app/i18n';
 
 const KEYWORDS = ['if', 'else', 'for', 'to', 'by', 'in', 'while', 'switch', 'var', 'varip', 'and', 'or', 'not', 'import', 'export', 'method', 'type', 'enum', 'continue', 'break', 'as'];
 const TYPES = ['int', 'float', 'bool', 'string', 'color', 'line', 'label', 'box', 'table', 'linefill', 'polyline', 'array', 'matrix', 'map', 'series', 'simple', 'const', 'void'];
@@ -131,11 +132,11 @@ export function registerPineLanguage(monaco: typeof Monaco): void {
                 ...Object.keys(NAMESPACES).map((k) => ({ label: k, kind: kinds.Module, insertText: k, detail: 'espacio de nombres', range })),
                 ...Object.entries(FUNCTIONS).map(([k, sig]) => ({ label: k, kind: kinds.Function, insertText: k, detail: sig, range })),
                 {
-                    label: 'indicator (plantilla)',
+                    label: t('indicator (plantilla)', 'indicator (template)'),
                     kind: kinds.Snippet,
                     insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
                     insertText: '//@version=6\nindicator("${1:Mi indicador}", overlay=${2:true})\n${0}',
-                    detail: 'Estructura mínima de un indicador',
+                    detail: t('Estructura mínima de un indicador', 'Minimal indicator structure'),
                     range,
                 },
             ];

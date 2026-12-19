@@ -1,6 +1,7 @@
 // Small DOM + dialog helpers shared by the app's panels (built on Vela's UI kit Dialog).
 import { Dialog } from '@luxalgo/vela/ui';
 import { iconMarkup } from '@luxalgo/vela/ui';
+import { DATE_LOCALE, t } from './i18n';
 
 type Attrs = Record<string, string | number | boolean | undefined | null>;
 
@@ -53,7 +54,7 @@ function openDialog(host: HTMLElement, title: string, content: HTMLElement, foot
     return dlg;
 }
 
-export function confirmDialog(host: HTMLElement, title: string, message: string, okLabel = 'Aceptar', danger = false): Promise<boolean> {
+export function confirmDialog(host: HTMLElement, title: string, message: string, okLabel = t('Aceptar', 'OK'), danger = false): Promise<boolean> {
     return new Promise((resolve) => {
         let done = false;
         const finish = (v: boolean): void => {
@@ -63,7 +64,7 @@ export function confirmDialog(host: HTMLElement, title: string, message: string,
             dlg.hide();
         };
         const body = h('div.oc-dialog-text', { text: message });
-        const cancel = h('button.oc-btn', { type: 'button', text: 'Cancelar' });
+        const cancel = h('button.oc-btn', { type: 'button', text: t('Cancelar', 'Cancel') });
         const ok = h(danger ? 'button.oc-btn.oc-btn-danger' : 'button.oc-btn.oc-btn-primary', { type: 'button', text: okLabel, 'data-testid': 'confirm-ok' });
         const footer = h('div.oc-dialog-actions', {}, cancel, ok);
         const dlg = openDialog(host, title, body, footer, () => finish(false));
@@ -83,8 +84,8 @@ export function promptDialog(host: HTMLElement, title: string, label: string, va
         };
         const input = h('input.oc-input', { type: 'text', value, 'aria-label': label, 'data-testid': 'prompt-input' });
         const body = h('label.oc-field', {}, h('span', { text: label }), input);
-        const cancel = h('button.oc-btn', { type: 'button', text: 'Cancelar' });
-        const ok = h('button.oc-btn.oc-btn-primary', { type: 'button', text: 'Aceptar', 'data-testid': 'prompt-ok' });
+        const cancel = h('button.oc-btn', { type: 'button', text: t('Cancelar', 'Cancel') });
+        const ok = h('button.oc-btn.oc-btn-primary', { type: 'button', text: t('Aceptar', 'OK'), 'data-testid': 'prompt-ok' });
         const footer = h('div.oc-dialog-actions', {}, cancel, ok);
         const dlg = openDialog(host, title, body, footer, () => finish(null));
         cancel.onclick = () => finish(null);
@@ -109,7 +110,7 @@ export function pickDialog<T>(host: HTMLElement, title: string, items: T[], rend
             resolve(v);
             dlg.hide();
         };
-        const search = h('input.oc-input', { type: 'search', placeholder: 'Buscar…', 'aria-label': 'Buscar' });
+        const search = h('input.oc-input', { type: 'search', placeholder: t('Buscar…', 'Search…'), 'aria-label': t('Buscar', 'Search') });
         const list = h('div.oc-pick-list');
         const paint = (): void => {
             const q = search.value.trim().toLowerCase();
@@ -121,12 +122,12 @@ export function pickDialog<T>(host: HTMLElement, title: string, items: T[], rend
                 row.onclick = () => finish(item);
                 list.append(row);
             }
-            if (!list.childElementCount) list.append(h('div.oc-empty', { text: 'Sin resultados.' }));
+            if (!list.childElementCount) list.append(h('div.oc-empty', { text: t('Sin resultados.', 'No results.') }));
         };
         search.addEventListener('input', paint);
         paint();
         const body = h('div.oc-pick', {}, search, list);
-        const cancel = h('button.oc-btn', { type: 'button', text: 'Cerrar' });
+        const cancel = h('button.oc-btn', { type: 'button', text: t('Cerrar', 'Close') });
         const dlg = openDialog(host, title, body, h('div.oc-dialog-actions', {}, cancel), () => finish(null));
         cancel.onclick = () => finish(null);
         setTimeout(() => search.focus(), 50);
@@ -134,4 +135,4 @@ export function pickDialog<T>(host: HTMLElement, title: string, items: T[], rend
 }
 
 export const fmtDate = (ms: number): string =>
-    new Date(ms).toLocaleString('es', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    new Date(ms).toLocaleString(DATE_LOCALE, { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });

@@ -4,6 +4,7 @@
 import { registerWidgetAction, registerWidgetAttachment, type WidgetContext } from '@luxalgo/vela/plugin';
 import { workspace } from '../app/app';
 import { btn, h } from '../app/ui';
+import { DATE_LOCALE, t } from '../app/i18n';
 
 const SPEEDS: Array<[string, number]> = [
     ['0,5×', 2000],
@@ -24,26 +25,26 @@ class ReplayStrip {
     private offs: Array<() => void> = [];
 
     constructor(private readonly ctx: WidgetContext) {
-        this.status = h('span.oc-replay-status', { text: 'Elige el punto de inicio.', 'data-testid': 'replay-status' });
-        this.dateInput = h('input.oc-input', { type: 'datetime-local', 'aria-label': 'Fecha de inicio' });
+        this.status = h('span.oc-replay-status', { text: t('Elige el punto de inicio.', 'Pick the starting point.'), 'data-testid': 'replay-status' });
+        this.dateInput = h('input.oc-input', { type: 'datetime-local', 'aria-label': t('Fecha de inicio', 'Start date') });
         this.speedSel = h('select.oc-select', { 'aria-label': 'Velocidad' });
         for (const [label, ms] of SPEEDS) this.speedSel.append(h('option', { value: String(ms), text: label, selected: ms === 1000 }));
         this.speedSel.addEventListener('change', () => {
             const r = this.replay();
             if (r?.state.playing) r.play(Number(this.speedSel.value));
         });
-        this.playBtn = btn('Reproducir / pausar', { icon: 'oc-play', text: 'Reproducir', testid: 'replay-play', onClick: () => this.togglePlay() });
+        this.playBtn = btn(t('Reproducir / pausar', 'Play / pause'), { icon: 'oc-play', text: t('Reproducir', 'Play'), testid: 'replay-play', onClick: () => this.togglePlay() });
         this.root = h(
             'div.oc-replay',
             { 'data-testid': 'replay-strip' },
             h('b.oc-replay-title', { text: 'Bar Replay' }),
-            btn('Haz clic en el gráfico para elegir la vela de inicio', { text: 'Elegir vela', cls: 'oc-btn-primary', testid: 'replay-pick', onClick: () => this.pickBar() }),
+            btn(t('Haz clic en el gráfico para elegir la vela de inicio', 'Click the chart to pick the starting candle'), { text: t('Elegir vela', 'Pick candle'), cls: 'oc-btn-primary', testid: 'replay-pick', onClick: () => this.pickBar() }),
             this.dateInput,
-            btn('Iniciar desde la fecha', { text: 'Ir a fecha', onClick: () => void this.startFromDate() }),
+            btn(t('Iniciar desde la fecha', 'Start from the date'), { text: t('Ir a fecha', 'Go to date'), onClick: () => void this.startFromDate() }),
             this.playBtn,
-            btn('Avanzar una vela', { icon: 'oc-step', text: 'Paso', testid: 'replay-step', onClick: () => this.step() }),
+            btn(t('Avanzar una vela', 'Step one candle'), { icon: 'oc-step', text: t('Paso', 'Step'), testid: 'replay-step', onClick: () => this.step() }),
             this.speedSel,
-            btn('Salir del replay y volver al tiempo real', { icon: 'oc-stop', text: 'Salir', testid: 'replay-exit', onClick: () => this.exit() }),
+            btn(t('Salir del replay y volver al tiempo real', 'Exit replay and return to real time'), { icon: 'oc-stop', text: t('Salir', 'Exit'), testid: 'replay-exit', onClick: () => this.exit() }),
             this.status,
         );
     }
@@ -67,7 +68,7 @@ class ReplayStrip {
                 r.on('replay:play', () => this.paint()),
                 r.on('replay:pause', () => this.paint()),
                 r.on('replay:end', (e) => {
-                    this.paint(e.reason === 'finished' ? 'Fin del historial: el replay terminó.' : 'Replay finalizado.');
+                    this.paint(e.reason === 'finished' ? t('Fin del historial: el replay terminó.', 'End of history: the replay finished.') : t('Replay finalizado.', 'Replay ended.'));
                 }),
             );
         }
@@ -91,16 +92,16 @@ class ReplayStrip {
             return;
         }
         if (!st?.active) {
-            this.status.textContent = 'Elige la vela de inicio (clic en el gráfico) o una fecha.';
+            this.status.textContent = t('Elige la vela de inicio (clic en el gráfico) o una fecha.', 'Pick the starting candle (click the chart) or a date.');
             return;
         }
-        const when = st.cursorTime ? new Date(st.cursorTime).toLocaleString('es', { dateStyle: 'medium', timeStyle: 'short' }) : '—';
-        this.status.textContent = `${playing ? 'Reproduciendo' : 'En pausa'} · ${when} · faltan ${st.remaining} velas`;
+        const when = st.cursorTime ? new Date(st.cursorTime).toLocaleString(DATE_LOCALE, { dateStyle: 'medium', timeStyle: 'short' }) : '—';
+        this.status.textContent = t(`${playing ? 'Reproduciendo' : 'En pausa'} · ${when} · faltan ${st.remaining} velas`, `${playing ? 'Playing' : 'Paused'} · ${when} · ${st.remaining} candles left`);
     }
 
     private pickBar(): void {
         this.cancelPick();
-        this.status.textContent = 'Haz clic en la vela desde la que quieres empezar…';
+        this.status.textContent = t('Haz clic en la vela desde la que quieres empezar…', 'Click the candle you want to start from…');
         const chart = this.ctx.chart;
         const off = chart.renderer.onClick((e) => {
             if (e.time === null) return;
@@ -116,12 +117,12 @@ class ReplayStrip {
     }
 
     private async startFromDate(): Promise<void> {
-        const t = Date.parse(this.dateInput.value);
-        if (!Number.isFinite(t)) {
-            this.status.textContent = 'Fecha inválida.';
+        const at = Date.parse(this.dateInput.value);
+        if (!Number.isFinite(at)) {
+            this.status.textContent = t('Fecha inválida.', 'Invalid date.');
             return;
         }
-        await this.start(t);
+        await this.start(at);
     }
 
     private async start(from: number): Promise<void> {
@@ -138,7 +139,7 @@ class ReplayStrip {
     private togglePlay(): void {
         const r = this.replay();
         if (!r?.state.active) {
-            this.paint('Primero elige la vela de inicio.');
+            this.paint(t('Primero elige la vela de inicio.', 'Pick the starting candle first.'));
             return;
         }
         if (r.state.playing) r.pause();
@@ -149,7 +150,7 @@ class ReplayStrip {
     private step(): void {
         const r = this.replay();
         if (!r?.state.active) {
-            this.paint('Primero elige la vela de inicio.');
+            this.paint(t('Primero elige la vela de inicio.', 'Pick the starting candle first.'));
             return;
         }
         r.step();

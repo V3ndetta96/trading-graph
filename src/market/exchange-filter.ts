@@ -4,9 +4,10 @@
 // missing. Its search already narrows to one venue when the query starts with the exchange
 // («coinbase btc», «HYPERLIQUID:HYPE»); the chips just write that prefix for you.
 // Works on every symbol-search dialog (main symbol and «Comparar símbolo»).
+import { t } from '../app/i18n';
 
 const EXCHANGES = [
-    { id: '', label: 'Todos' },
+    { id: '', label: t('Todos', 'All') },
     { id: 'BINANCE', label: 'Binance' },
     { id: 'COINBASE', label: 'Coinbase' },
     { id: 'HYPERLIQUID', label: 'Hyperliquid' },

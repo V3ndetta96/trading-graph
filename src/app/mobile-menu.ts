@@ -3,12 +3,13 @@
 // These rows put them in the phone's «Más» menu; on the desktop layout they stay hidden
 // (the sidebar buttons are there).
 import { registerWidgetAction } from '@luxalgo/vela/plugin';
+import { t } from './i18n';
 
 const PANELS: { id: string; label: string; icon: string }[] = [
-    { id: 'oc.watchlist', label: 'Lista de seguimiento', icon: 'oc-watchlist' },
-    { id: 'oc.alerts', label: 'Alertas de precio', icon: 'oc-alert' },
-    { id: 'oc.library', label: 'Mis indicadores', icon: 'oc-library' },
-    { id: 'oc.tester', label: 'Probador de estrategias', icon: 'oc-tester' },
+    { id: 'oc.watchlist', label: t('Lista de seguimiento', 'Watchlist'), icon: 'oc-watchlist' },
+    { id: 'oc.alerts', label: t('Alertas de precio', 'Price alerts'), icon: 'oc-alert' },
+    { id: 'oc.library', label: t('Mis indicadores', 'My indicators'), icon: 'oc-library' },
+    { id: 'oc.tester', label: t('Probador de estrategias', 'Strategy tester'), icon: 'oc-tester' },
 ];
 
 /** The workspace's own answer once it is built; before that, Vela's heuristic (a touch

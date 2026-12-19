@@ -1,7 +1,8 @@
 // «Mis indicadores»: the personal script library, stored locally (localStorage `oc.library`).
 import { Emitter, load, save, uid } from '../app/storage';
-import { EXAMPLES, LATER_EXAMPLES } from './examples';
+import { EXAMPLES, EXAMPLES_OTHER, LATER_EXAMPLES } from './examples';
 import { parseMeta, type ScriptLanguage } from './scripts';
+import { t } from '../app/i18n';
 
 export interface LibraryScript {
     id: string;
@@ -29,7 +30,7 @@ function sanitize(raw: unknown): LibraryScript | null {
     const now = Date.now();
     return {
         id: typeof r.id === 'string' && r.id ? r.id : uid('s'),
-        name: r.name.slice(0, 120) || 'Sin título',
+        name: r.name.slice(0, 120) || t('Sin título', 'Untitled'),
         description: typeof r.description === 'string' ? r.description.slice(0, 500) : '',
         source: r.source,
         language: r.language === 'pinets-js' ? 'pinets-js' : 'pine',
@@ -50,6 +51,7 @@ export function scripts(): LibraryScript[] {
             save(OFFERED_KEY, [...LATER_EXAMPLES]);
         } else {
             cache = (Array.isArray(stored) ? stored : []).map(sanitize).filter((s): s is LibraryScript => s !== null);
+            followLanguage();
             offerLaterExamples();
         }
     }
@@ -57,6 +59,21 @@ export function scripts(): LibraryScript[] {
 }
 
 const OFFERED_KEY = 'libraryOffered';
+
+/** An example the user never touched (still exactly as shipped in the other language) moves to
+ *  the app's language: name, description and code. One the user edited stays as it is. */
+function followLanguage(): void {
+    let changed = false;
+    for (const s of cache!) {
+        if (!s.exampleKey) continue;
+        const other = EXAMPLES_OTHER.find((e) => e.key === s.exampleKey);
+        const here = EXAMPLES.find((e) => e.key === s.exampleKey);
+        if (!other || !here || s.source !== other.source || s.name !== other.name || s.source === here.source) continue;
+        Object.assign(s, { name: here.name, description: here.description, source: here.source });
+        changed = true;
+    }
+    if (changed) save(KEY, cache);
+}
 
 /** Adds examples shipped after the library was created, once each: one the user deletes
  *  does not come back. */
@@ -120,7 +137,7 @@ export function deleteScript(id: string): void {
 export function duplicateScript(id: string): LibraryScript | undefined {
     const s = getScript(id);
     if (!s) return undefined;
-    return createScript({ ...s, name: `${s.name} (copia)`, favorite: false, exampleKey: undefined });
+    return createScript({ ...s, name: `${s.name} (${t('copia', 'copy')})`, favorite: false, exampleKey: undefined });
 }
 
 /** Adds the shipped examples that are missing (all of them on first run). Returns how many. */

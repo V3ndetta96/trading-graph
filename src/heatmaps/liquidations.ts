@@ -15,6 +15,7 @@ import { defineHeatmap, type HeatmapColumn, type HeatmapPalette, type HeatmapSou
 import { DATA, oiBinance } from '../market/derivatives';
 import { gridOf, sampler } from '../market/macro';
 import { registerLiquidationProfile, setLiqProfile } from './profile-layer';
+import { NUMBER_LOCALE, t } from '../app/i18n';
 
 export const LIQ_ESTIMATED = 'tg.liq-estimado';
 
@@ -87,15 +88,25 @@ const LONGS: HeatmapPalette = [
 ];
 const MARKS = { Suave: 'smooth', Bloques: 'tiles', Elipses: 'ellipses' } as const;
 
-const usd = new Intl.NumberFormat('es-AR', { notation: 'compact', maximumFractionDigits: 1 });
+// The settings' options read in the app's language; the code works with the Spanish names (the
+// ones saved before the app had English), so an English choice is mapped back to them.
+const CANON: Record<string, string> = { Classic: 'Clásica', Fire: 'Fuego', 'Longs and shorts': 'Largos y cortos', Soft: 'Suave', Blocks: 'Bloques', Ellipses: 'Elipses', 'By candle': 'Según la vela' };
+const canon = (v: InputValue | undefined, fallback: string): string => {
+    const s = String(v ?? fallback);
+    return CANON[s] ?? s;
+};
+const PALETTE_OPTS = [t('Clásica', 'Classic'), t('Largos y cortos', 'Longs and shorts'), t('Fuego', 'Fire')];
+const MARK_OPTS = [t('Suave', 'Soft'), t('Bloques', 'Blocks'), t('Elipses', 'Ellipses')];
+
+const usd = new Intl.NumberFormat(NUMBER_LOCALE, { notation: 'compact', maximumFractionDigits: 1 });
 const formatUsd = (v: number): string => `${usd.format(v)} USD`;
 
-function viewOf(inputs: Readonly<Record<string, InputValue>>, title = 'Liquidaciones estimadas', defaultPalette = 'Clásica'): HeatmapView {
-    const paletteName = String(inputs.palette ?? defaultPalette);
+function viewOf(inputs: Readonly<Record<string, InputValue>>, title = t('Liquidaciones estimadas', 'Estimated liquidations'), defaultPalette = 'Clásica'): HeatmapView {
+    const paletteName = canon(inputs.palette, defaultPalette);
     const split = paletteName === 'Largos y cortos';
     const hidden = Math.min(0.9, Math.max(0, Number(inputs.hide ?? 30) / 100));
     return {
-        mark: MARKS[String(inputs.mark ?? 'Suave') as keyof typeof MARKS] ?? 'smooth',
+        mark: MARKS[canon(inputs.mark, 'Suave') as keyof typeof MARKS] ?? 'smooth',
         scale: {
             palette: split ? SHORTS : (PALETTES[paletteName] ?? PALETTES.Clásica!),
             transform: 'sqrt',
@@ -204,7 +215,7 @@ function simulate(bars: readonly OHLCV[], oi: readonly [number, number][], barMs
     const wsum = weights.reduce((a, b) => a + b, 0) || 1;
     const halfLife = Math.max(0.5, Number(inputs.halfLife ?? 10));
     const decay = 0.5 ** (barMs / 86_400_000 / halfLife);
-    const byCandle = String(inputs.split ?? 'Según la vela') === 'Según la vela';
+    const byCandle = canon(inputs.split, 'Según la vela') === 'Según la vela';
 
     const longs = new Float64Array(rows);
     const shorts = new Float64Array(rows);
@@ -361,8 +372,8 @@ function start(ctx: HeatmapSourceContext) {
         ctx.emit({
             priceLines: showLines
                 ? [
-                      ...(s.up ? [{ id: 'liq-up', paneId: '', price: s.up[0], color: '#46d9b0', lineStyle: 'dashed' as const, width: 1, title: `Cortos ${usd.format(s.up[1])}` }] : []),
-                      ...(s.down ? [{ id: 'liq-down', paneId: '', price: s.down[0], color: '#ff7043', lineStyle: 'dashed' as const, width: 1, title: `Largos ${usd.format(s.down[1])}` }] : []),
+                      ...(s.up ? [{ id: 'liq-up', paneId: '', price: s.up[0], color: '#46d9b0', lineStyle: 'dashed' as const, width: 1, title: `${t('Cortos', 'Shorts')} ${usd.format(s.up[1])}` }] : []),
+                      ...(s.down ? [{ id: 'liq-down', paneId: '', price: s.down[0], color: '#ff7043', lineStyle: 'dashed' as const, width: 1, title: `${t('Largos', 'Longs')} ${usd.format(s.down[1])}` }] : []),
                   ]
                 : [],
         });
@@ -421,22 +432,22 @@ export function registerLiquidationMaps(): void {
     registerLiquidationProfile();
     defineHeatmap({
         type: LIQ_ESTIMATED,
-        title: 'Mapa de liquidaciones (estimado)',
-        shortTitle: 'Liquidaciones estimadas',
+        title: t('Mapa de liquidaciones (estimado)', 'Liquidation map (estimated)'),
+        shortTitle: t('Liquidaciones estimadas', 'Estimated liquidations'),
         placement: 'behind',
         inputs: [
-            { key: 'w5', title: '5x', type: 'int', defval: 10, min: 0, max: 100, group: 'Apalancamiento (peso de cada nivel, %)', inline: 'lev1' },
-            { key: 'w10', title: '10x', type: 'int', defval: 25, min: 0, max: 100, group: 'Apalancamiento (peso de cada nivel, %)', inline: 'lev1' },
-            { key: 'w25', title: '25x', type: 'int', defval: 30, min: 0, max: 100, group: 'Apalancamiento (peso de cada nivel, %)', inline: 'lev1' },
-            { key: 'w50', title: '50x', type: 'int', defval: 20, min: 0, max: 100, group: 'Apalancamiento (peso de cada nivel, %)', inline: 'lev2' },
-            { key: 'w100', title: '100x', type: 'int', defval: 15, min: 0, max: 100, group: 'Apalancamiento (peso de cada nivel, %)', inline: 'lev2' },
-            { key: 'split', title: 'Reparto entre largos y cortos', type: 'string', defval: 'Según la vela', options: ['Según la vela', '50 / 50'], group: 'Modelo', tooltip: 'Según la vela: en una vela alcista el 60 % del interés nuevo se toma como largos; en una bajista, el 40 %.' },
-            { key: 'halfLife', title: 'Vida media de un nivel (días)', type: 'float', defval: 10, min: 0.5, max: 120, step: 0.5, group: 'Modelo', tooltip: 'Las posiciones también se cierran sin aparecer en el total: cada nivel pierde la mitad de su peso en este tiempo.' },
-            { key: 'palette', title: 'Colores', type: 'string', defval: 'Clásica', options: ['Clásica', 'Largos y cortos', 'Fuego'], group: 'Aspecto' },
-            { key: 'mark', title: 'Estilo', type: 'string', defval: 'Suave', options: ['Suave', 'Bloques', 'Elipses'], group: 'Aspecto' },
-            { key: 'hide', title: 'Ocultar lo más débil (%)', type: 'int', defval: 30, min: 0, max: 90, group: 'Aspecto' },
-            { key: 'profile', title: 'Perfil de liquidaciones a la derecha', type: 'bool', defval: true, group: 'Aspecto' },
-            { key: 'lines', title: 'Líneas en el mayor cúmulo arriba y abajo', type: 'bool', defval: true, group: 'Aspecto' },
+            { key: 'w5', title: '5x', type: 'int', defval: 10, min: 0, max: 100, group: t('Apalancamiento (peso de cada nivel, %)', 'Leverage (weight of each level, %)'), inline: 'lev1' },
+            { key: 'w10', title: '10x', type: 'int', defval: 25, min: 0, max: 100, group: t('Apalancamiento (peso de cada nivel, %)', 'Leverage (weight of each level, %)'), inline: 'lev1' },
+            { key: 'w25', title: '25x', type: 'int', defval: 30, min: 0, max: 100, group: t('Apalancamiento (peso de cada nivel, %)', 'Leverage (weight of each level, %)'), inline: 'lev1' },
+            { key: 'w50', title: '50x', type: 'int', defval: 20, min: 0, max: 100, group: t('Apalancamiento (peso de cada nivel, %)', 'Leverage (weight of each level, %)'), inline: 'lev2' },
+            { key: 'w100', title: '100x', type: 'int', defval: 15, min: 0, max: 100, group: t('Apalancamiento (peso de cada nivel, %)', 'Leverage (weight of each level, %)'), inline: 'lev2' },
+            { key: 'split', title: t('Reparto entre largos y cortos', 'Split between longs and shorts'), type: 'string', defval: t('Según la vela', 'By candle'), options: [t('Según la vela', 'By candle'), '50 / 50'], group: t('Modelo', 'Model'), tooltip: t('Según la vela: en una vela alcista el 60 % del interés nuevo se toma como largos; en una bajista, el 40 %.', 'By candle: on a bullish candle 60 % of the new interest is taken as longs; on a bearish one, 40 %.') },
+            { key: 'halfLife', title: t('Vida media de un nivel (días)', 'Half-life of a level (days)'), type: 'float', defval: 10, min: 0.5, max: 120, step: 0.5, group: t('Modelo', 'Model'), tooltip: t('Las posiciones también se cierran sin aparecer en el total: cada nivel pierde la mitad de su peso en este tiempo.', 'Positions also close without showing in the total: each level loses half its weight in this time.') },
+            { key: 'palette', title: t('Colores', 'Colors'), type: 'string', defval: PALETTE_OPTS[0]!, options: PALETTE_OPTS, group: t('Aspecto', 'Style') },
+            { key: 'mark', title: t('Estilo', 'Look'), type: 'string', defval: MARK_OPTS[0]!, options: MARK_OPTS, group: t('Aspecto', 'Style') },
+            { key: 'hide', title: t('Ocultar lo más débil (%)', 'Hide the weakest (%)'), type: 'int', defval: 30, min: 0, max: 90, group: t('Aspecto', 'Style') },
+            { key: 'profile', title: t('Perfil de liquidaciones a la derecha', 'Liquidation profile on the right'), type: 'bool', defval: true, group: t('Aspecto', 'Style') },
+            { key: 'lines', title: t('Líneas en el mayor cúmulo arriba y abajo', 'Lines at the biggest cluster above and below'), type: 'bool', defval: true, group: t('Aspecto', 'Style') },
         ],
         grid: { bucket: 'sum', aggregate: 'max', maxColumns: 30_000 },
         view: (inputs) => viewOf(inputs),
@@ -445,19 +456,19 @@ export function registerLiquidationMaps(): void {
 
     defineHeatmap({
         type: LIQ_REAL,
-        title: 'Liquidaciones reales (Hyperliquid)',
-        shortTitle: 'Liquidaciones Hyperliquid',
+        title: t('Liquidaciones reales (Hyperliquid)', 'Real liquidations (Hyperliquid)'),
+        shortTitle: t('Liquidaciones Hyperliquid', 'Hyperliquid liquidations'),
         placement: 'behind',
         inputs: [
-            { key: 'palette', title: 'Colores', type: 'string', defval: 'Clásica', options: ['Clásica', 'Fuego', 'Largos y cortos'], group: 'Aspecto' },
-            { key: 'mark', title: 'Estilo', type: 'string', defval: 'Suave', options: ['Suave', 'Bloques', 'Elipses'], group: 'Aspecto' },
-            { key: 'spread', title: 'Suavizado vertical (% del precio)', type: 'float', defval: 0.4, min: 0, max: 2, step: 0.1, group: 'Aspecto' },
-            { key: 'hide', title: 'Ocultar lo más débil (%)', type: 'int', defval: 30, min: 0, max: 90, group: 'Aspecto' },
-            { key: 'profile', title: 'Perfil de liquidaciones a la derecha', type: 'bool', defval: true, group: 'Aspecto' },
-            { key: 'lines', title: 'Líneas en el mayor cúmulo arriba y abajo', type: 'bool', defval: true, group: 'Aspecto' },
+            { key: 'palette', title: t('Colores', 'Colors'), type: 'string', defval: PALETTE_OPTS[0]!, options: [PALETTE_OPTS[0]!, PALETTE_OPTS[2]!, PALETTE_OPTS[1]!], group: t('Aspecto', 'Style') },
+            { key: 'mark', title: t('Estilo', 'Look'), type: 'string', defval: MARK_OPTS[0]!, options: MARK_OPTS, group: t('Aspecto', 'Style') },
+            { key: 'spread', title: t('Suavizado vertical (% del precio)', 'Vertical smoothing (% of price)'), type: 'float', defval: 0.4, min: 0, max: 2, step: 0.1, group: t('Aspecto', 'Style') },
+            { key: 'hide', title: t('Ocultar lo más débil (%)', 'Hide the weakest (%)'), type: 'int', defval: 30, min: 0, max: 90, group: t('Aspecto', 'Style') },
+            { key: 'profile', title: t('Perfil de liquidaciones a la derecha', 'Liquidation profile on the right'), type: 'bool', defval: true, group: t('Aspecto', 'Style') },
+            { key: 'lines', title: t('Líneas en el mayor cúmulo arriba y abajo', 'Lines at the biggest cluster above and below'), type: 'bool', defval: true, group: t('Aspecto', 'Style') },
         ],
         grid: { bucket: 'sum', aggregate: 'max', maxColumns: 1000 },
-        view: (inputs) => viewOf(inputs, 'Liquidaciones reales'),
+        view: (inputs) => viewOf(inputs, t('Liquidaciones reales', 'Real liquidations')),
         source: startReal,
     });
 }
@@ -534,14 +545,14 @@ function startReal(ctx: HeatmapSourceContext) {
         const down = last.long.filter(([p]) => p < price).sort((a, b) => b[1] - a[1])[0];
         const pct = (coverage * 100).toFixed(0);
         ctx.emit({
-            title: `Liquidaciones reales (Hyperliquid) · ${pct} % del interés abierto`,
-            shortTitle: `Liquidaciones Hyperliquid · ${pct} % del OI`,
+            title: t(`Liquidaciones reales (Hyperliquid) · ${pct} % del interés abierto`, `Real liquidations (Hyperliquid) · ${pct} % of open interest`),
+            shortTitle: t(`Liquidaciones Hyperliquid · ${pct} % del OI`, `Hyperliquid liquidations · ${pct} % of OI`),
             priceLines:
                 inputs.lines === false
                     ? []
                     : [
-                          ...(up ? [{ id: 'hl-up', paneId: '', price: up[0], color: '#46d9b0', lineStyle: 'dashed' as const, width: 1, title: `Cortos ${usd.format(up[1])}` }] : []),
-                          ...(down ? [{ id: 'hl-down', paneId: '', price: down[0], color: '#ff7043', lineStyle: 'dashed' as const, width: 1, title: `Largos ${usd.format(down[1])}` }] : []),
+                          ...(up ? [{ id: 'hl-up', paneId: '', price: up[0], color: '#46d9b0', lineStyle: 'dashed' as const, width: 1, title: `${t('Cortos', 'Shorts')} ${usd.format(up[1])}` }] : []),
+                          ...(down ? [{ id: 'hl-down', paneId: '', price: down[0], color: '#ff7043', lineStyle: 'dashed' as const, width: 1, title: `${t('Largos', 'Longs')} ${usd.format(down[1])}` }] : []),
                       ],
         });
         ctx.setStatus('idle');

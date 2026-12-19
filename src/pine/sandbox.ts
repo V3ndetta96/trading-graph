@@ -14,6 +14,7 @@
 // `createWorker` option, so the engine itself is untouched. Macro symbols cross the relay in a
 // form PineTS does not cut (src/pine/macro-alias.ts).
 import { fromWorkerMessage, toWorkerMessage } from './macro-alias';
+import { t } from '../app/i18n';
 
 export type SandboxLanguage = 'pine' | 'pinets-js';
 
@@ -46,7 +47,7 @@ const PRELUDE = `(() => {
   'use strict';
   const scope = self;
   const names = ['fetch','XMLHttpRequest','WebSocket','EventSource','WebTransport','importScripts','Worker','SharedWorker','BroadcastChannel','indexedDB','caches','Request','Response'];
-  const blocked = (name) => function blockedCapability() { throw new Error('"' + name + '" está deshabilitado en el entorno aislado de scripts.'); };
+  const blocked = (name) => function blockedCapability() { throw new Error('"' + name + '" ${t('está deshabilitado en el entorno aislado de scripts.', 'is disabled in the script sandbox.')}'); };
   for (let p = Object.getPrototypeOf(scope); p && p !== Object.prototype; p = Object.getPrototypeOf(p)) {
     for (const n of names) { if (Object.prototype.hasOwnProperty.call(p, n)) { try { delete p[n]; } catch (e) {} } }
   }
@@ -85,7 +86,7 @@ addEventListener('message', (e) => {
         toParent({ __oc: 'from-worker', data: d });
       };
       worker.onerror = (ev) => {
-        const msg = String((ev && ev.message) || 'Error en el worker');
+        const msg = String((ev && ev.message) || '${t('Error en el worker', 'Worker error')}');
         if (ev && ev.preventDefault) ev.preventDefault();
         if (!booted) fail('boot-failed', msg); else toParent({ __oc: 'worker-warning', message: msg });
       };
@@ -93,7 +94,7 @@ addEventListener('message', (e) => {
       timer = setInterval(() => {
         if (!worker) return;
         const now = Date.now();
-        if (!booted && now - bootAt > ${BOOT_MS}) return fail('boot-failed', 'el motor no terminó de iniciar');
+        if (!booted && now - bootAt > ${BOOT_MS}) return fail('boot-failed', '${t('el motor no terminó de iniciar', 'the engine did not finish starting')}');
         if (booted && now - lastPong > ${HUNG_MS}) return fail('hung', '');
         worker.postMessage({ __ocPing: ++seq });
       }, 1000);
@@ -119,7 +120,7 @@ const units = new Set<SandboxedWorker>();
  * Kill the running units of one language (or all): every script they were running reports
  * `reason` as its error and the next run boots a fresh unit. Returns how many were killed.
  */
-export function stopScripts(language?: SandboxLanguage, reason = 'Ejecución detenida por el usuario.'): number {
+export function stopScripts(language?: SandboxLanguage, reason = t('Ejecución detenida por el usuario.', 'Run stopped by the user.')): number {
     let n = 0;
     for (const u of units) if ((!language || u.language === language) && u.kill(reason)) n++;
     return n;
@@ -141,7 +142,7 @@ class SandboxedWorker implements WorkerLike {
             case 'ready':
                 void loadWorkerCode().then(
                     (code) => this.iframe?.contentWindow?.postMessage({ __oc: 'boot', code }, '*'),
-                    (err: unknown) => this.failAll(`No se pudo cargar el motor de scripts: ${err instanceof Error ? err.message : String(err)}`),
+                    (err: unknown) => this.failAll(`${t('No se pudo cargar el motor de scripts', 'The script engine could not load')}: ${err instanceof Error ? err.message : String(err)}`),
                 );
                 return;
             case 'booted':
@@ -161,7 +162,7 @@ class SandboxedWorker implements WorkerLike {
                 this.failAll(`No se pudo iniciar el entorno aislado de scripts: ${m.message ?? 'error desconocido'}`);
                 return;
             case 'hung':
-                this.failAll(`El script estuvo bloqueado más de ${HUNG_MS / 1000} s (¿un bucle infinito?) y se detuvo.`);
+                this.failAll(t(`El script estuvo bloqueado más de ${HUNG_MS / 1000} s (¿un bucle infinito?) y se detuvo.`, `The script hung for more than ${HUNG_MS / 1000} s (an infinite loop?) and was stopped.`));
                 return;
         }
     };

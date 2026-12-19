@@ -15,6 +15,7 @@ import { DASHBOARD_PAGE_SCRIPTS } from './macro-scripts';
 import { LIQ_ESTIMATED } from '../heatmaps/liquidations';
 import { preloadMacro } from '../market/macro';
 import { preloadDeriv } from '../market/derivatives';
+import { t } from '../app/i18n';
 
 export interface PageSpec {
     id: string;
@@ -25,7 +26,8 @@ export interface PageSpec {
         symbol: string;
         timeframe: string;
         logScale: boolean;
-        scripts: readonly { key: string; source: string }[];
+        /** Each script in the app's language, and in the other one (to recognize it by title). */
+        scripts: readonly { key: string; source: string; other?: string }[];
         /** Native indicators (heatmaps) by type. */
         native?: readonly string[];
         /** Take the default volume off (it would sit over a heatmap). */
@@ -39,34 +41,37 @@ export interface PageSpec {
 }
 
 export const PAGES: readonly PageSpec[] = [
-    { id: 'principal', title: 'Gráfico principal', description: 'Tu gráfico de siempre, con tu configuración.' },
+    { id: 'principal', title: t('Gráfico principal', 'Main chart'), description: t('Tu gráfico de siempre, con tu configuración.', 'Your usual chart, with your setup.') },
     {
         id: 'ciclo-minero',
-        title: 'Ciclo minero',
-        description: 'Costo de producción de BTC sobre el precio, etapas del ciclo y Hash Ribbons.',
+        title: t('Ciclo minero', 'Mining cycle'),
+        description: t('Costo de producción de BTC sobre el precio, etapas del ciclo y Hash Ribbons.', 'BTC production cost over the price, cycle stages and Hash Ribbons.'),
         initial: { symbol: 'BINANCE:BTCUSDT', timeframe: 'D', logScale: true, scripts: MINING_PAGE_SCRIPTS },
     },
     {
         id: 'derivados',
-        title: 'Derivados',
-        description: 'Interés abierto y funding de Binance y Hyperliquid juntos, basis y CVD de spot y perpetuos.',
+        title: t('Derivados', 'Derivatives'),
+        description: t('Interés abierto y funding de Binance y Hyperliquid juntos, basis y CVD de spot y perpetuos.', 'Open interest and funding of Binance and Hyperliquid together, basis, and spot and perpetual CVD.'),
         initial: { symbol: 'BINANCE:BTCUSDT.P', timeframe: '240', logScale: false, prefetch: ['DERIV:{coin}_OI', 'DERIV:{coin}_FUNDING'], scripts: DERIV_PAGE_SCRIPTS },
     },
     {
         id: 'liquidez',
-        title: 'Liquidez',
-        description: 'Mapa de calor de liquidaciones sobre el precio: dónde se acumulan y hacia dónde puede ir a buscarlas el mercado.',
+        title: t('Liquidez', 'Liquidity'),
+        description: t('Mapa de calor de liquidaciones sobre el precio: dónde se acumulan y hacia dónde puede ir a buscarlas el mercado.', 'Liquidation heatmap over the price: where they pile up and where the market may go to take them.'),
         initial: { symbol: 'BINANCE:BTCUSDT.P', timeframe: '60', logScale: false, scripts: [], native: [LIQ_ESTIMATED], noVolume: true },
     },
     {
         id: 'tablero',
-        title: 'Tablero',
-        description: 'La lectura del día en un cuadro (costo, etapa, funding, interés abierto, stablecoins, liquidez global) con alertas, sobre el mapa de liquidaciones en diario.',
+        title: t('Tablero', 'Dashboard'),
+        description: t('La lectura del día en un cuadro (costo, etapa, funding, interés abierto, stablecoins, liquidez global) con alertas, sobre el mapa de liquidaciones en diario.', 'The daily reading in one table (cost, stage, funding, open interest, stablecoins, global liquidity) with alerts, over the daily liquidation map.'),
         initial: { symbol: 'BINANCE:BTCUSDT', timeframe: 'D', logScale: true, bars: 1000, prefetch: ['DERIV:BTC_OI', 'DERIV:BTC_FUNDING'], scripts: DASHBOARD_PAGE_SCRIPTS, native: [LIQ_ESTIMATED], noVolume: true },
     },
 ];
 
 const MAIN = PAGES[0]!;
+
+/** The titles a page script can have on the chart: in either language. */
+const titlesOf = (s: { source: string; other?: string }): Set<string> => new Set([parseMeta(s.source).title, ...(s.other ? [parseMeta(s.other).title] : [])]);
 
 /** The page in the address (unknown names fall back to the main chart). */
 export function currentPage(): PageSpec {
@@ -148,10 +153,10 @@ export async function upgradePageScripts(ws: VelaWorkspace, page: PageSpec): Pro
     const installed = load<Installed>('pageScriptHashes', {})[page.id] ?? {};
     let changed = false;
     for (const s of page.initial.scripts) {
-        const title = parseMeta(s.source).title;
-        const handle = appScripts(ws.chart).find((h) => parseMeta(h.source!).title === title);
+        const titles = titlesOf(s);
+        const handle = appScripts(ws.chart).find((h) => titles.has(parseMeta(h.source!).title));
         if (!handle || handle.source === s.source) continue;
-        const mine = installed[title];
+        const mine = installed[parseMeta(handle.source!).title];
         if (mine && hashOf(handle.source!) !== mine) continue; // edited by the user: left alone
         const res = await updateScript(handle, s.source);
         if (res.ok) {
@@ -183,9 +188,9 @@ async function addMissing(ws: VelaWorkspace, page: PageSpec): Promise<void> {
     for (const type of initial.native ?? []) if (!natives.has(type)) ws.context().addNativeIndicator(type);
     const titles = new Set(appScripts(ws.chart).map((h) => parseMeta(h.source!).title));
     for (const s of initial.scripts) {
-        if (titles.has(parseMeta(s.source).title)) continue;
+        if ([...titlesOf(s)].some((x) => titles.has(x))) continue;
         const res = await addScript(ws.chart, s.source, { language: 'pine' });
-        if (!res.ok) ws.toast(`No se pudo agregar un indicador de la página: ${res.error}`, 'error', 8000);
+        if (!res.ok) ws.toast(`${t('No se pudo agregar un indicador de la página', 'A page indicator could not be added')}: ${res.error}`, 'error', 8000);
         else markInstalled(page.id, s.source);
         persistSoon(ws.context());
     }
@@ -221,7 +226,7 @@ export async function retireOldScripts(ws: VelaWorkspace, page: PageSpec): Promi
     const titles = RETIRED[page.id];
     if (!titles) return;
     const done = new Set(load<string[]>('pageRetired', []));
-    const pending = titles.filter((t) => !done.has(`${page.id}:${t}`));
+    const pending = titles.filter((x) => !done.has(`${page.id}:${x}`));
     if (!pending.length) return;
     await ws.chart.ready();
     // Saved scripts are restored a moment after the chart is ready.
@@ -233,7 +238,7 @@ export async function retireOldScripts(ws: VelaWorkspace, page: PageSpec): Promi
             removed = true;
         }
     }
-    for (const t of pending) done.add(`${page.id}:${t}`);
+    for (const x of pending) done.add(`${page.id}:${x}`);
     save('pageRetired', [...done]);
     if (removed) persistSoon(ws.context());
 }
@@ -254,21 +259,21 @@ function pagesDialog(ctx: WidgetContext): void {
     list.append(
         h(
             'a.oc-page-item.oc-page-guide',
-            { href: `${import.meta.env.BASE_URL}guia.html` },
-            h('b', { text: 'Cómo se leen (guía)' }),
-            h('small', { text: 'Qué mide cada indicador, cómo leerlo, un ejemplo con datos reales y sus límites.' }),
+            { href: `${import.meta.env.BASE_URL}${t('guia.html', 'guide.html')}` },
+            h('b', { text: t('Cómo se leen (guía)', 'How to read them (guide)') }),
+            h('small', { text: t('Qué mide cada indicador, cómo leerlo, un ejemplo con datos reales y sus límites.', 'What each indicator measures, how to read it, an example with real data and its limits.') }),
         ),
     );
     list.append(
         h(
             'a.oc-page-item.oc-page-guide',
-            { href: `${import.meta.env.BASE_URL}bienvenida.html` },
-            h('b', { text: 'Portada' }),
-            h('small', { text: 'La presentación de Trading Graph para quien no lo conoce: para mostrarla o compartirla.' }),
+            { href: `${import.meta.env.BASE_URL}${t('bienvenida.html', 'welcome.html')}` },
+            h('b', { text: t('Portada', 'Welcome page') }),
+            h('small', { text: t('La presentación de Trading Graph para quien no lo conoce: para mostrarla o compartirla.', 'The introduction to Trading Graph for newcomers: to show or share.') }),
         ),
     );
-    list.append(h('p.oc-muted', { text: 'Cada página guarda su propia configuración: cambiar algo en una no toca las demás.' }));
-    const dlg = new Dialog({ title: 'Páginas', content: list, host: ctx.host, closeOnBackdrop: true, onOpenChange: (o) => !o && setTimeout(() => dlg.destroy(), 300) });
+    list.append(h('p.oc-muted', { text: t('Cada página guarda su propia configuración: cambiar algo en una no toca las demás.', 'Each page keeps its own setup: changing one does not touch the others.') }));
+    const dlg = new Dialog({ title: t('Páginas', 'Pages'), content: list, host: ctx.host, closeOnBackdrop: true, onOpenChange: (o) => !o && setTimeout(() => dlg.destroy(), 300) });
     dlg.show();
 }
 
@@ -281,7 +286,7 @@ export function registerPages(): void {
         mobile: 'menu',
         order: -900,
         icon: 'oc-pages',
-        label: here === MAIN ? 'Páginas' : `Página: ${here.title}`,
+        label: here === MAIN ? t('Páginas', 'Pages') : `${t('Página', 'Page')}: ${here.title}`,
         run: (ctx) => pagesDialog(ctx),
     });
 }

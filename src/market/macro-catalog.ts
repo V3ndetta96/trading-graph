@@ -4,6 +4,24 @@
 // an official, free source that needs no API key. Where no such source gives the exact national
 // M2 that TradingView shows, `approx` says what is used instead (shown in the editor console).
 
+// Names in the app's language. The data job (scripts/build-data.ts, in Node) also reads this
+// file and cannot import src/app/i18n.ts, so the same choice is made here: `?lang=`, the saved
+// choice, then the browser (Spanish in Node).
+const IS_EN_HERE = ((): boolean => {
+    if (typeof window === 'undefined') return false;
+    try {
+        const url = new URLSearchParams(location.search).get('lang');
+        if (url === 'es' || url === 'en') return url === 'en';
+        const saved = JSON.parse(localStorage.getItem('oc.lang') ?? 'null') as unknown;
+        if (saved === 'es' || saved === 'en') return saved === 'en';
+    } catch {
+        // No storage: the browser decides.
+    }
+    const langs = navigator.languages?.length ? navigator.languages : [navigator.language];
+    return !langs.some((l) => /^es\b/i.test(l ?? ''));
+})();
+const t = (es: string, en: string): string => (IS_EN_HERE ? en : es);
+
 export interface M2Series {
     /** The code after `ECONOMICS:` (TradingView's naming, e.g. `USM2`). */
     code: string;
@@ -19,68 +37,68 @@ export interface M2Series {
 }
 
 export const M2_SERIES: readonly M2Series[] = [
-    { code: 'USM2', country: 'Estados Unidos', currency: 'USD', source: 'Reserva Federal de EE. UU. (FRED, serie M2SL)' },
-    { code: 'EUM2', country: 'Zona euro', currency: 'EUR', source: 'Banco Central Europeo (BSI, M2)' },
-    { code: 'CNM2', country: 'China', currency: 'CNY', source: 'Banco Popular de China, publicado por el centro de datos de Eastmoney' },
-    { code: 'JPM2', country: 'Japón', currency: 'JPY', source: 'Banco de Japón (MD02, M2 promedio mensual)' },
-    { code: 'GBM2', country: 'Reino Unido', currency: 'GBP', source: 'Banco de Inglaterra (serie LPMVWYH)' },
-    { code: 'CAM2', country: 'Canadá', currency: 'CAD', source: 'Banco de Canadá (Valet, M2 bruto)' },
-    { code: 'CHM2', country: 'Suiza', currency: 'CHF', source: 'Banco Nacional Suizo (snbmonagg, M2)' },
+    { code: 'USM2', country: t('Estados Unidos', 'United States'), currency: 'USD', source: t('Reserva Federal de EE. UU. (FRED, serie M2SL)', 'US Federal Reserve (FRED, series M2SL)') },
+    { code: 'EUM2', country: t('Zona euro', 'Euro area'), currency: 'EUR', source: t('Banco Central Europeo (BSI, M2)', 'European Central Bank (BSI, M2)') },
+    { code: 'CNM2', country: 'China', currency: 'CNY', source: t('Banco Popular de China, publicado por el centro de datos de Eastmoney', 'People\'s Bank of China, published by the Eastmoney data center') },
+    { code: 'JPM2', country: t('Japón', 'Japan'), currency: 'JPY', source: t('Banco de Japón (MD02, M2 promedio mensual)', 'Bank of Japan (MD02, monthly average M2)') },
+    { code: 'GBM2', country: t('Reino Unido', 'United Kingdom'), currency: 'GBP', source: t('Banco de Inglaterra (serie LPMVWYH)', 'Bank of England (series LPMVWYH)') },
+    { code: 'CAM2', country: t('Canadá', 'Canada'), currency: 'CAD', source: t('Banco de Canadá (Valet, M2 bruto)', 'Bank of Canada (Valet, gross M2)') },
+    { code: 'CHM2', country: t('Suiza', 'Switzerland'), currency: 'CHF', source: t('Banco Nacional Suizo (snbmonagg, M2)', 'Swiss National Bank (snbmonagg, M2)') },
     {
         code: 'FIM2',
-        country: 'Finlandia',
+        country: t('Finlandia', 'Finland'),
         currency: 'EUR',
-        source: 'Banco Central Europeo (BSI, aporte de Finlandia)',
-        approx: 'los depósitos de Finlandia que forman el M2, sin el efectivo',
+        source: t('Banco Central Europeo (BSI, aporte de Finlandia)', 'European Central Bank (BSI, Finland\'s contribution)'),
+        approx: t('los depósitos de Finlandia que forman el M2, sin el efectivo', 'Finland\'s deposits that make up M2, without cash'),
     },
-    { code: 'RUM2', country: 'Rusia', currency: 'RUB', source: 'Banco de Rusia (servicio de datos, M2)' },
+    { code: 'RUM2', country: t('Rusia', 'Russia'), currency: 'RUB', source: t('Banco de Rusia (servicio de datos, M2)', 'Bank of Russia (data service, M2)') },
     {
         code: 'NZM2',
-        country: 'Nueva Zelanda',
+        country: t('Nueva Zelanda', 'New Zealand'),
         currency: 'NZD',
-        source: 'FMI (MFS_MA)',
-        approx: 'el dinero amplio del FMI',
+        source: t('FMI (MFS_MA)', 'IMF (MFS_MA)'),
+        approx: t('el dinero amplio del FMI', 'the IMF\'s broad money'),
     },
-    { code: 'TWM2', country: 'Taiwán', currency: 'TWD', source: 'Banco Central de la República de China (Taiwán), M2 promedio diario' },
-    { code: 'HKM2', country: 'Hong Kong', currency: 'HKD', source: 'Autoridad Monetaria de Hong Kong (M2 total)' },
+    { code: 'TWM2', country: t('Taiwán', 'Taiwan'), currency: 'TWD', source: t('Banco Central de la República de China (Taiwán), M2 promedio diario', 'Central Bank of the Republic of China (Taiwan), daily average M2') },
+    { code: 'HKM2', country: 'Hong Kong', currency: 'HKD', source: t('Autoridad Monetaria de Hong Kong (M2 total)', 'Hong Kong Monetary Authority (total M2)') },
     {
         code: 'INM2',
         country: 'India',
         currency: 'INR',
-        source: 'OCDE, vía FRED (M1 de India)',
-        approx: 'el M1 de la OCDE, con último dato en octubre de 2023',
+        source: t('OCDE, vía FRED (M1 de India)', 'OECD, via FRED (India\'s M1)'),
+        approx: t('el M1 de la OCDE, con último dato en octubre de 2023', 'the OECD\'s M1, last value October 2023'),
     },
     {
         code: 'PHM2',
-        country: 'Filipinas',
+        country: t('Filipinas', 'Philippines'),
         currency: 'PHP',
-        source: 'FMI (MFS_MA)',
-        approx: 'el dinero amplio del FMI, con último dato en septiembre de 2023',
+        source: t('FMI (MFS_MA)', 'IMF (MFS_MA)'),
+        approx: t('el dinero amplio del FMI, con último dato en septiembre de 2023', 'the IMF\'s broad money, last value September 2023'),
     },
-    { code: 'SGM2', country: 'Singapur', currency: 'SGD', source: 'Autoridad Monetaria de Singapur, vía SingStat' },
-    { code: 'BRM2', country: 'Brasil', currency: 'BRL', source: 'Banco Central do Brasil (SGS, serie 27810)' },
+    { code: 'SGM2', country: t('Singapur', 'Singapore'), currency: 'SGD', source: t('Autoridad Monetaria de Singapur, vía SingStat', 'Monetary Authority of Singapore, via SingStat') },
+    { code: 'BRM2', country: t('Brasil', 'Brazil'), currency: 'BRL', source: t('Banco Central do Brasil (SGS, serie 27810)', 'Banco Central do Brasil (SGS, series 27810)') },
     {
         code: 'COM2',
         country: 'Colombia',
         currency: 'COP',
-        source: 'FMI (MFS_MA)',
-        approx: 'el dinero amplio del FMI',
+        source: t('FMI (MFS_MA)', 'IMF (MFS_MA)'),
+        approx: t('el dinero amplio del FMI', 'the IMF\'s broad money'),
     },
-    { code: 'MXM2', country: 'México', currency: 'MXN', source: 'FMI (MFS_MA)', approx: 'el dinero amplio del FMI' },
+    { code: 'MXM2', country: t('México', 'Mexico'), currency: 'MXN', source: t('FMI (MFS_MA)', 'IMF (MFS_MA)'), approx: t('el dinero amplio del FMI', 'the IMF\'s broad money') },
     {
         code: 'AEM2',
-        country: 'Emiratos Árabes Unidos',
+        country: t('Emiratos Árabes Unidos', 'United Arab Emirates'),
         currency: 'AED',
-        source: 'FMI (MFS_MA)',
-        approx: 'el dinero amplio del FMI',
+        source: t('FMI (MFS_MA)', 'IMF (MFS_MA)'),
+        approx: t('el dinero amplio del FMI', 'the IMF\'s broad money'),
     },
-    { code: 'TRM2', country: 'Turquía', currency: 'TRY', source: 'FMI (MFS_MA)', approx: 'el dinero amplio del FMI' },
+    { code: 'TRM2', country: t('Turquía', 'Turkey'), currency: 'TRY', source: t('FMI (MFS_MA)', 'IMF (MFS_MA)'), approx: t('el dinero amplio del FMI', 'the IMF\'s broad money') },
     {
         code: 'ZAM2',
-        country: 'Sudáfrica',
+        country: t('Sudáfrica', 'South Africa'),
         currency: 'ZAR',
-        source: 'FMI (MFS_MA)',
-        approx: 'el dinero amplio del FMI',
+        source: t('FMI (MFS_MA)', 'IMF (MFS_MA)'),
+        approx: t('el dinero amplio del FMI', 'the IMF\'s broad money'),
     },
 ];
 
@@ -88,43 +106,43 @@ export const M2_BY_CODE: ReadonlyMap<string, M2Series> = new Map(M2_SERIES.map((
 
 /** Currencies the FX series cover, with where their daily rate against the US dollar comes from. */
 export const FX_CURRENCIES: Readonly<Record<string, string>> = {
-    USD: 'dólar estadounidense (base)',
-    EUR: 'Reserva Federal (FRED, H.10)',
-    GBP: 'Reserva Federal (FRED, H.10)',
-    JPY: 'Reserva Federal (FRED, H.10)',
-    CHF: 'Reserva Federal (FRED, H.10)',
-    CAD: 'Reserva Federal (FRED, H.10)',
-    AUD: 'Reserva Federal (FRED, H.10)',
-    NZD: 'Reserva Federal (FRED, H.10)',
-    CNY: 'Reserva Federal (FRED, H.10)',
-    HKD: 'Reserva Federal (FRED, H.10)',
-    TWD: 'Reserva Federal (FRED, H.10)',
-    INR: 'Reserva Federal (FRED, H.10)',
-    SGD: 'Reserva Federal (FRED, H.10)',
-    KRW: 'Reserva Federal (FRED, H.10)',
-    THB: 'Reserva Federal (FRED, H.10)',
-    MYR: 'Reserva Federal (FRED, H.10)',
-    LKR: 'Reserva Federal (FRED, H.10)',
-    BRL: 'Reserva Federal (FRED, H.10)',
-    MXN: 'Reserva Federal (FRED, H.10)',
-    ZAR: 'Reserva Federal (FRED, H.10)',
-    SEK: 'Reserva Federal (FRED, H.10)',
-    NOK: 'Reserva Federal (FRED, H.10)',
-    DKK: 'Reserva Federal (FRED, H.10)',
-    PHP: 'Banco Central Europeo (cruce con EUR/USD)',
-    TRY: 'Banco Central Europeo (cruce con EUR/USD)',
-    IDR: 'Banco Central Europeo (cruce con EUR/USD)',
-    ILS: 'Banco Central Europeo (cruce con EUR/USD)',
-    PLN: 'Banco Central Europeo (cruce con EUR/USD)',
-    CZK: 'Banco Central Europeo (cruce con EUR/USD)',
-    HUF: 'Banco Central Europeo (cruce con EUR/USD)',
-    RON: 'Banco Central Europeo (cruce con EUR/USD)',
-    BGN: 'Banco Central Europeo (cruce con EUR/USD)',
-    ISK: 'Banco Central Europeo (cruce con EUR/USD)',
-    RUB: 'Banco de Rusia (cotización oficial)',
-    COP: 'Superintendencia Financiera de Colombia (TRM, datos.gov.co)',
-    AED: 'paridad fija oficial: 3,6725 AED por USD',
-    FIM: 'marco finlandés: tasa fija 5,94573 FIM por EUR desde 1999',
+    USD: t('dólar estadounidense (base)', 'US dollar (base)'),
+    EUR: t('Reserva Federal (FRED, H.10)', 'Federal Reserve (FRED, H.10)'),
+    GBP: t('Reserva Federal (FRED, H.10)', 'Federal Reserve (FRED, H.10)'),
+    JPY: t('Reserva Federal (FRED, H.10)', 'Federal Reserve (FRED, H.10)'),
+    CHF: t('Reserva Federal (FRED, H.10)', 'Federal Reserve (FRED, H.10)'),
+    CAD: t('Reserva Federal (FRED, H.10)', 'Federal Reserve (FRED, H.10)'),
+    AUD: t('Reserva Federal (FRED, H.10)', 'Federal Reserve (FRED, H.10)'),
+    NZD: t('Reserva Federal (FRED, H.10)', 'Federal Reserve (FRED, H.10)'),
+    CNY: t('Reserva Federal (FRED, H.10)', 'Federal Reserve (FRED, H.10)'),
+    HKD: t('Reserva Federal (FRED, H.10)', 'Federal Reserve (FRED, H.10)'),
+    TWD: t('Reserva Federal (FRED, H.10)', 'Federal Reserve (FRED, H.10)'),
+    INR: t('Reserva Federal (FRED, H.10)', 'Federal Reserve (FRED, H.10)'),
+    SGD: t('Reserva Federal (FRED, H.10)', 'Federal Reserve (FRED, H.10)'),
+    KRW: t('Reserva Federal (FRED, H.10)', 'Federal Reserve (FRED, H.10)'),
+    THB: t('Reserva Federal (FRED, H.10)', 'Federal Reserve (FRED, H.10)'),
+    MYR: t('Reserva Federal (FRED, H.10)', 'Federal Reserve (FRED, H.10)'),
+    LKR: t('Reserva Federal (FRED, H.10)', 'Federal Reserve (FRED, H.10)'),
+    BRL: t('Reserva Federal (FRED, H.10)', 'Federal Reserve (FRED, H.10)'),
+    MXN: t('Reserva Federal (FRED, H.10)', 'Federal Reserve (FRED, H.10)'),
+    ZAR: t('Reserva Federal (FRED, H.10)', 'Federal Reserve (FRED, H.10)'),
+    SEK: t('Reserva Federal (FRED, H.10)', 'Federal Reserve (FRED, H.10)'),
+    NOK: t('Reserva Federal (FRED, H.10)', 'Federal Reserve (FRED, H.10)'),
+    DKK: t('Reserva Federal (FRED, H.10)', 'Federal Reserve (FRED, H.10)'),
+    PHP: t('Banco Central Europeo (cruce con EUR/USD)', 'European Central Bank (crossed with EUR/USD)'),
+    TRY: t('Banco Central Europeo (cruce con EUR/USD)', 'European Central Bank (crossed with EUR/USD)'),
+    IDR: t('Banco Central Europeo (cruce con EUR/USD)', 'European Central Bank (crossed with EUR/USD)'),
+    ILS: t('Banco Central Europeo (cruce con EUR/USD)', 'European Central Bank (crossed with EUR/USD)'),
+    PLN: t('Banco Central Europeo (cruce con EUR/USD)', 'European Central Bank (crossed with EUR/USD)'),
+    CZK: t('Banco Central Europeo (cruce con EUR/USD)', 'European Central Bank (crossed with EUR/USD)'),
+    HUF: t('Banco Central Europeo (cruce con EUR/USD)', 'European Central Bank (crossed with EUR/USD)'),
+    RON: t('Banco Central Europeo (cruce con EUR/USD)', 'European Central Bank (crossed with EUR/USD)'),
+    BGN: t('Banco Central Europeo (cruce con EUR/USD)', 'European Central Bank (crossed with EUR/USD)'),
+    ISK: t('Banco Central Europeo (cruce con EUR/USD)', 'European Central Bank (crossed with EUR/USD)'),
+    RUB: t('Banco de Rusia (cotización oficial)', 'Bank of Russia (official rate)'),
+    COP: t('Superintendencia Financiera de Colombia (TRM, datos.gov.co)', 'Financial Superintendence of Colombia (TRM, datos.gov.co)'),
+    AED: t('paridad fija oficial: 3,6725 AED por USD', 'official fixed peg: 3.6725 AED per USD'),
+    FIM: t('marco finlandés: tasa fija 5,94573 FIM por EUR desde 1999', 'Finnish markka: fixed rate 5.94573 FIM per EUR since 1999'),
 };
 
 // ── Bitcoin mining (prefix MINING:) ────────────────────────────────────────────────────
@@ -142,21 +160,21 @@ export interface ChainSeries {
     source: string;
 }
 
-const MEMPOOL = 'mempool.space (API pública de minería)';
-const LLAMA = 'DefiLlama (API pública de stablecoins)';
+const MEMPOOL = t('mempool.space (API pública de minería)', 'mempool.space (public mining API)');
+const LLAMA = t('DefiLlama (API pública de stablecoins)', 'DefiLlama (public stablecoin API)');
 
 /** Bitcoin network series: daily values, from the first block. */
 export const CHAIN_SERIES: readonly ChainSeries[] = [
-    { code: 'HASHRATE', name: 'Hashrate de la red Bitcoin', unit: 'EH/s (10¹⁸ hashes por segundo)', source: MEMPOOL },
-    { code: 'DIFFICULTY', name: 'Dificultad de minado de Bitcoin', unit: 'dificultad', source: MEMPOOL },
-    { code: 'REWARD', name: 'Recompensa media por bloque (subsidio + comisiones)', unit: 'BTC por bloque', source: MEMPOOL },
-    { code: 'FEES', name: 'Comisiones medias por bloque', unit: 'BTC por bloque', source: MEMPOOL },
-    { code: 'SUBSIDY', name: 'Subsidio por bloque (según halvings)', unit: 'BTC por bloque', source: MEMPOOL },
+    { code: 'HASHRATE', name: t('Hashrate de la red Bitcoin', 'Bitcoin network hashrate'), unit: t('EH/s (10¹⁸ hashes por segundo)', 'EH/s (10¹⁸ hashes per second)'), source: MEMPOOL },
+    { code: 'DIFFICULTY', name: t('Dificultad de minado de Bitcoin', 'Bitcoin mining difficulty'), unit: t('dificultad', 'difficulty'), source: MEMPOOL },
+    { code: 'REWARD', name: t('Recompensa media por bloque (subsidio + comisiones)', 'Average reward per block (subsidy + fees)'), unit: t('BTC por bloque', 'BTC per block'), source: MEMPOOL },
+    { code: 'FEES', name: t('Comisiones medias por bloque', 'Average fees per block'), unit: t('BTC por bloque', 'BTC per block'), source: MEMPOOL },
+    { code: 'SUBSIDY', name: t('Subsidio por bloque (según halvings)', 'Subsidy per block (by halvings)'), unit: t('BTC por bloque', 'BTC per block'), source: MEMPOOL },
     // Stablecoin supply (prefix STABLE:), daily, from DefiLlama: money already inside crypto,
     // ready to buy. Published by the same daily job; only the prefix differs.
-    { code: 'TOTAL', prefix: 'STABLE', name: 'Oferta total de stablecoins', unit: 'USD', source: LLAMA },
-    { code: 'USDT', prefix: 'STABLE', name: 'Oferta de USDT (Tether)', unit: 'USD', source: LLAMA },
-    { code: 'USDC', prefix: 'STABLE', name: 'Oferta de USDC (Circle)', unit: 'USD', source: LLAMA },
+    { code: 'TOTAL', prefix: 'STABLE', name: t('Oferta total de stablecoins', 'Total stablecoin supply'), unit: 'USD', source: LLAMA },
+    { code: 'USDT', prefix: 'STABLE', name: t('Oferta de USDT (Tether)', 'USDT supply (Tether)'), unit: 'USD', source: LLAMA },
+    { code: 'USDC', prefix: 'STABLE', name: t('Oferta de USDC (Circle)', 'USDC supply (Circle)'), unit: 'USD', source: LLAMA },
 ];
 /** The prefix of a series of this list. */
 export const chainPrefix = (s: ChainSeries): 'MINING' | 'STABLE' => s.prefix ?? 'MINING';

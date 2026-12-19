@@ -24,6 +24,7 @@ import {
     updateScript,
     type ScriptLanguage,
 } from './scripts';
+import { DATE_LOCALE, categoryLabel, t as L } from '../app/i18n';
 
 /** A phone or small tablet: coarse pointer and a short screen side under 768 px. */
 const isSmallTouchScreen = (): boolean =>
@@ -69,21 +70,21 @@ class PineEditor {
 
     constructor(private readonly ctx: WidgetContext) {
         const stored = load<EditorDoc | null>('editorDoc', null);
-        this.doc = stored && typeof stored.source === 'string' ? stored : { name: 'Mi indicador', language: 'pine', source: BLANK_PINE };
+        this.doc = stored && typeof stored.source === 'string' ? stored : { name: L('Mi indicador', 'My indicator'), language: 'pine', source: BLANK_PINE };
         this.savedSource = this.doc.libId ? (lib.getScript(this.doc.libId)?.source ?? '') : '';
 
-        this.nameEl = h('span.oc-ed-name', { title: 'Nombre del script' });
-        this.dirtyEl = h('span.oc-ed-dirty', { title: 'Cambios sin guardar en la biblioteca', text: '●' });
+        this.nameEl = h('span.oc-ed-name', { title: L('Nombre del script', 'Script name') });
+        this.dirtyEl = h('span.oc-ed-dirty', { title: L('Cambios sin guardar en la biblioteca', 'Unsaved changes in the library'), text: '●' });
         this.linkEl = h('span.oc-ed-link');
-        this.modeSel = h('select.oc-select', { 'aria-label': 'Modo de ejecución', 'data-testid': 'editor-mode' });
+        this.modeSel = h('select.oc-select', { 'aria-label': L('Modo de ejecución', 'Run mode'), 'data-testid': 'editor-mode' });
         for (const lang of ['pine', 'pinets-js'] as ScriptLanguage[]) this.modeSel.append(h('option', { value: lang, text: LANGUAGE_LABEL[lang] }));
         this.modeSel.addEventListener('change', () => this.setLanguage(this.modeSel.value as ScriptLanguage));
 
         this.codeEl = h('div.oc-ed-code', { 'data-testid': 'editor-code' });
-        this.fallback = h('textarea.oc-ed-fallback', { spellcheck: 'false', 'aria-label': 'Código' });
+        this.fallback = h('textarea.oc-ed-fallback', { spellcheck: 'false', 'aria-label': L('Código', 'Code') });
         this.consoleEl = h('div.oc-ed-console', { role: 'log', 'aria-live': 'polite', 'data-testid': 'editor-console' });
 
-        const resize = h('div.oc-ed-resize', { title: 'Arrastra para cambiar la altura' });
+        const resize = h('div.oc-ed-resize', { title: L('Arrastra para cambiar la altura', 'Drag to change the height') });
         this.wireResize(resize);
 
         const bar = h(
@@ -98,36 +99,36 @@ class PineEditor {
                 h(
                     'div.oc-ed-group',
                     {},
-                    btn('Nuevo script', { text: 'Nuevo', onClick: () => void this.newDoc(), testid: 'ed-new' }),
-                    btn('Abrir de «Mis indicadores»', { text: 'Abrir', onClick: () => void this.openFromLibrary(), testid: 'ed-open' }),
-                    btn('Guardar en «Mis indicadores» (Ctrl+S)', { text: 'Guardar', onClick: () => void this.saveToLibrary(), testid: 'ed-save' }),
-                    btn('Duplicar como un script nuevo', { text: 'Duplicar', onClick: () => void this.duplicate() }),
-                    btn('Renombrar', { text: 'Renombrar', onClick: () => void this.rename() }),
-                    btn('Importar archivo .pine / .js', { text: 'Importar', onClick: () => void this.importFiles() }),
-                    btn('Exportar a archivo', { text: 'Exportar', onClick: () => this.exportFile() }),
+                    btn(L('Nuevo script', 'New script'), { text: L('Nuevo', 'New'), onClick: () => void this.newDoc(), testid: 'ed-new' }),
+                    btn(L('Abrir de «Mis indicadores»', 'Open from “My indicators”'), { text: L('Abrir', 'Open'), onClick: () => void this.openFromLibrary(), testid: 'ed-open' }),
+                    btn(L('Guardar en «Mis indicadores» (Ctrl+S)', 'Save to “My indicators” (Ctrl+S)'), { text: L('Guardar', 'Save'), onClick: () => void this.saveToLibrary(), testid: 'ed-save' }),
+                    btn(L('Duplicar como un script nuevo', 'Duplicate as a new script'), { text: L('Duplicar', 'Duplicate'), onClick: () => void this.duplicate() }),
+                    btn(L('Renombrar', 'Rename'), { text: L('Renombrar', 'Rename'), onClick: () => void this.rename() }),
+                    btn(L('Importar archivo .pine / .js', 'Import .pine / .js file'), { text: L('Importar', 'Import'), onClick: () => void this.importFiles() }),
+                    btn(L('Exportar a archivo', 'Export to file'), { text: L('Exportar', 'Export'), onClick: () => this.exportFile() }),
                 ),
                 h(
                     'div.oc-ed-group',
                     {},
-                    btn('Ejecutar: agrega o actualiza el indicador vinculado (Ctrl+Enter)', { icon: 'oc-play', text: 'Ejecutar', cls: 'oc-btn-primary', onClick: () => void this.run(), testid: 'ed-run' }),
-                    btn('Agregar una instancia nueva al gráfico', { icon: 'oc-plus', text: 'Agregar al gráfico', onClick: () => void this.addNew(), testid: 'ed-add' }),
-                    btn('Actualizar el indicador vinculado con este código', { text: 'Actualizar indicador', onClick: () => void this.updateLinked(), testid: 'ed-update' }),
-                    btn('Eliminar del gráfico el indicador vinculado', { icon: 'oc-trash', text: 'Eliminar del gráfico', onClick: () => this.removeLinked(), testid: 'ed-remove' }),
-                    btn('Detener la ejecución de scripts de este modo', { icon: 'oc-stop', text: 'Detener', onClick: () => this.stop(), testid: 'ed-stop' }),
+                    btn(L('Ejecutar: agrega o actualiza el indicador vinculado (Ctrl+Enter)', 'Run: adds or updates the linked indicator (Ctrl+Enter)'), { icon: 'oc-play', text: L('Ejecutar', 'Run'), cls: 'oc-btn-primary', onClick: () => void this.run(), testid: 'ed-run' }),
+                    btn(L('Agregar una instancia nueva al gráfico', 'Add a new instance to the chart'), { icon: 'oc-plus', text: L('Agregar al gráfico', 'Add to chart'), onClick: () => void this.addNew(), testid: 'ed-add' }),
+                    btn(L('Actualizar el indicador vinculado con este código', 'Update the linked indicator with this code'), { text: L('Actualizar indicador', 'Update indicator'), onClick: () => void this.updateLinked(), testid: 'ed-update' }),
+                    btn(L('Eliminar del gráfico el indicador vinculado', 'Remove the linked indicator from the chart'), { icon: 'oc-trash', text: L('Eliminar del gráfico', 'Remove from chart'), onClick: () => this.removeLinked(), testid: 'ed-remove' }),
+                    btn(L('Detener la ejecución de scripts de este modo', 'Stop scripts running in this mode'), { icon: 'oc-stop', text: L('Detener', 'Stop'), onClick: () => this.stop(), testid: 'ed-stop' }),
                 ),
                 h(
                     'div.oc-ed-group',
                     {},
-                    btn('Copia un prompt para convertir este código a PineTS con una IA', { icon: 'oc-ai', text: 'Adaptar con IA', cls: 'oc-btn-ai', onClick: () => void this.adaptWithAi(), testid: 'ed-ai' }),
-                    btn('Abrir ChatGPT en una pestaña nueva', { text: 'ChatGPT', onClick: () => window.open(AI_LINKS.chatgpt, '_blank', 'noopener,noreferrer') }),
-                    btn('Abrir Claude en una pestaña nueva', { text: 'Claude', onClick: () => window.open(AI_LINKS.claude, '_blank', 'noopener,noreferrer') }),
+                    btn(L('Copia un prompt para convertir este código a PineTS con una IA', 'Copy a prompt to convert this code to PineTS with an AI'), { icon: 'oc-ai', text: L('Adaptar con IA', 'Adapt with AI'), cls: 'oc-btn-ai', onClick: () => void this.adaptWithAi(), testid: 'ed-ai' }),
+                    btn(L('Abrir ChatGPT en una pestaña nueva', 'Open ChatGPT in a new tab'), { text: 'ChatGPT', onClick: () => window.open(AI_LINKS.chatgpt, '_blank', 'noopener,noreferrer') }),
+                    btn(L('Abrir Claude en una pestaña nueva', 'Open Claude in a new tab'), { text: 'Claude', onClick: () => window.open(AI_LINKS.claude, '_blank', 'noopener,noreferrer') }),
                 ),
             ),
             h(
                 'div.oc-ed-group.oc-ed-right',
                 {},
-                btn('Maximizar / restaurar', { text: '⤢', onClick: () => this.toggleMaximize() }),
-                btn('Ocultar editor', { text: '✕', onClick: () => this.close(), testid: 'ed-close' }),
+                btn(L('Maximizar / restaurar', 'Maximize / restore'), { text: '⤢', onClick: () => this.toggleMaximize() }),
+                btn(L('Ocultar editor', 'Hide editor'), { text: '✕', onClick: () => this.close(), testid: 'ed-close' }),
             ),
         );
 
@@ -144,7 +145,7 @@ class PineEditor {
             }
         });
         this.paintHeader();
-        this.log('info', `Editor listo · PineTS ${VERSIONS.pinets}. Modo «Pine Script»: v5/v6 nativo. Modo «PineTS (JavaScript)»: requiere tu permiso y corre aislado.`);
+        this.log('info', L(`Editor listo · PineTS ${VERSIONS.pinets}. Modo «Pine Script»: v5/v6 nativo. Modo «PineTS (JavaScript)»: requiere tu permiso y corre aislado.`, `Editor ready · PineTS ${VERSIONS.pinets}. “Pine Script” mode: native v5/v6. “PineTS (JavaScript)” mode: needs your permission and runs isolated.`));
 
         ctx.fullscreen.onDidChange((on) => {
             if (on && this.isOpen) {
@@ -227,7 +228,7 @@ class PineEditor {
             this.useFallback();
             return;
         }
-        this.codeEl.append(h('div.oc-ed-loading', { text: 'Cargando editor…' }));
+        this.codeEl.append(h('div.oc-ed-loading', { text: L('Cargando editor…', 'Loading editor…') }));
         try {
             const monaco = await loadMonaco();
             this.monaco = monaco;
@@ -261,7 +262,7 @@ class PineEditor {
             // Monaco failed to load: keep a plain textarea so the editor still works.
             console.error('[editor] Monaco no cargó', err);
             this.useFallback();
-            this.log('warn', 'No se pudo cargar Monaco; se usa un editor de texto simple.');
+            this.log('warn', L('No se pudo cargar Monaco; se usa un editor de texto simple.', 'Monaco could not load; using a plain text editor.'));
         }
     }
 
@@ -334,21 +335,21 @@ class PineEditor {
         const dirty = this.doc.libId ? this.source() !== this.savedSource : true;
         this.dirtyEl.style.visibility = dirty ? 'visible' : 'hidden';
         const l = this.linked();
-        this.linkEl.textContent = l ? `vinculado: ${parseMeta(l.source ?? '').title}` : 'sin vincular al gráfico';
+        this.linkEl.textContent = l ? `${L('vinculado', 'linked')}: ${parseMeta(l.source ?? '').title}` : L('sin vincular al gráfico', 'not linked to the chart');
         this.linkEl.classList.toggle('on', !!l);
     }
 
     private async confirmDiscard(): Promise<boolean> {
         const dirty = this.doc.libId ? this.source() !== this.savedSource : this.source().trim() !== '' && this.source() !== BLANK_PINE && this.source() !== BLANK_JS;
         if (!dirty) return true;
-        return confirmDialog(this.ctx.host, 'Cambios sin guardar', `«${this.doc.name}» tiene cambios que no guardaste en «Mis indicadores». ¿Descartarlos?`, 'Descartar', true);
+        return confirmDialog(this.ctx.host, L('Cambios sin guardar', 'Unsaved changes'), L(`«${this.doc.name}» tiene cambios que no guardaste en «Mis indicadores». ¿Descartarlos?`, `“${this.doc.name}” has changes you did not save to “My indicators”. Discard them?`), L('Descartar', 'Discard'), true);
     }
 
     // ── Console ─────────────────────────────────────────────────────────────────────
     log(kind: LogKind, text: string): void {
-        const t = new Date().toLocaleTimeString('es', { hour12: false });
+        const time = new Date().toLocaleTimeString(DATE_LOCALE, { hour12: false });
         const prefix = { info: 'ℹ', ok: '✔', warn: '⚠', error: '✖' }[kind];
-        const line = h(`div.oc-log.oc-log-${kind}`, {}, h('span.oc-log-time', { text: t }), h('span', { text: `${prefix} ${text}` }));
+        const line = h(`div.oc-log.oc-log-${kind}`, {}, h('span.oc-log-time', { text: time }), h('span', { text: `${prefix} ${text}` }));
         this.consoleEl.append(line);
         while (this.consoleEl.childElementCount > 200) this.consoleEl.firstElementChild?.remove();
         this.consoleEl.scrollTop = this.consoleEl.scrollHeight;
@@ -362,7 +363,7 @@ class PineEditor {
     private reportError(prefix: string, message: string): void {
         this.lastError = message;
         const pos = /\bat (\d+):(\d+)\b/.exec(message) ?? /\bline (\d+)(?:[:, ]+col(?:umn)? (\d+))?/i.exec(message) ?? /\blínea (\d+)/i.exec(message);
-        const where = pos ? ` (línea ${pos[1]}${pos[2] ? `, columna ${pos[2]}` : ''})` : '';
+        const where = pos ? ` (${L('línea', 'line')} ${pos[1]}${pos[2] ? `, ${L('columna', 'column')} ${pos[2]}` : ''})` : '';
         this.log('error', `${prefix}${where}: ${message}`);
         const model = this.editor?.getModel();
         if (model && this.monaco && pos) {
@@ -374,18 +375,18 @@ class PineEditor {
             this.editor?.revealLineInCenter(line);
         }
         if (/is not a function|is not defined|not supported|unsupported|no soportad/i.test(message)) {
-            this.log('info', 'Parece una función que PineTS no soporta. Puedes usar «Adaptar con IA» para generar una versión compatible.');
+            this.log('info', L('Parece una función que PineTS no soporta. Puedes usar «Adaptar con IA» para generar una versión compatible.', 'This looks like a function PineTS does not support. You can use “Adapt with AI” to generate a compatible version.'));
         }
     }
 
     private watch(handle: IndicatorHandle): void {
         this.errorSub?.();
         const offErr = handle.on('error', ({ error }) => {
-            if (handle.id === this.doc.linkedId) this.reportError('Error de ejecución', error.message);
+            if (handle.id === this.doc.linkedId) this.reportError(L('Error de ejecución', 'Runtime error'), error.message);
         });
         const offRun = this.ctx.chart.on('script:run', (run) => {
             if (run.id !== handle.id) return;
-            for (const w of run.warnings ?? []) this.log('warn', `Aviso del motor${w.method ? ` (${w.method})` : ''}: ${w.message}`);
+            for (const w of run.warnings ?? []) this.log('warn', `${L('Aviso del motor', 'Engine warning')}${w.method ? ` (${w.method})` : ''}: ${w.message}`);
         });
         this.errorSub = () => {
             offErr();
@@ -397,11 +398,11 @@ class PineEditor {
     private async gate(source: string): Promise<boolean> {
         const problem = modeProblem(source, this.doc.language);
         if (problem) {
-            this.reportError('No se puede ejecutar', problem);
+            this.reportError(L('No se puede ejecutar', 'Cannot run'), problem);
             return false;
         }
         if (this.doc.language === 'pinets-js' && !(await ensureConsent(this.ctx.host, source, parseMeta(source).title))) {
-            this.log('warn', 'Ejecución cancelada: no se dio permiso para ejecutar JavaScript.');
+            this.log('warn', L('Ejecución cancelada: no se dio permiso para ejecutar JavaScript.', 'Run cancelled: permission to run JavaScript was not given.'));
             return false;
         }
         return true;
@@ -417,7 +418,7 @@ class PineEditor {
         this.clearMarkers();
         if (!(await this.gate(source))) return;
         const title = parseMeta(source).title;
-        this.log('info', `Ejecutando «${title}» (${LANGUAGE_LABEL[this.doc.language]})…`);
+        this.log('info', L(`Ejecutando «${title}» (${LANGUAGE_LABEL[this.doc.language]})…`, `Running “${title}” (${LANGUAGE_LABEL[this.doc.language]})…`));
         const t0 = performance.now();
         const res = await addScript(this.ctx.chart, source, { language: this.doc.language, libId: this.doc.libId });
         if (!res.ok || !res.handle) {
@@ -430,7 +431,7 @@ class PineEditor {
         this.persistDoc();
         this.paintHeader();
         this.ctx.stateChanged();
-        this.log('ok', `«${title}» agregado al gráfico en ${Math.round(performance.now() - t0)} ms.`);
+        this.log('ok', L(`«${title}» agregado al gráfico en ${Math.round(performance.now() - t0)} ms.`, `“${title}” added to the chart in ${Math.round(performance.now() - t0)} ms.`));
         this.logDataNotes(source);
     }
 
@@ -445,33 +446,33 @@ class PineEditor {
     async updateLinked(): Promise<void> {
         const handle = this.linked();
         if (!handle) {
-            this.log('warn', 'No hay un indicador vinculado en este gráfico. Usa «Ejecutar» o «Agregar al gráfico».');
+            this.log('warn', L('No hay un indicador vinculado en este gráfico. Usa «Ejecutar» o «Agregar al gráfico».', 'There is no linked indicator on this chart. Use “Run” or “Add to chart”.'));
             return;
         }
         if ((handle.language ?? 'pine') !== this.doc.language) {
-            this.log('warn', `El indicador vinculado corre en modo «${LANGUAGE_LABEL[(handle.language as ScriptLanguage) ?? 'pine']}». Para cambiar de modo, agrégalo como instancia nueva.`);
+            this.log('warn', L(`El indicador vinculado corre en modo «${LANGUAGE_LABEL[(handle.language as ScriptLanguage) ?? 'pine']}». Para cambiar de modo, agrégalo como instancia nueva.`, `The linked indicator runs in “${LANGUAGE_LABEL[(handle.language as ScriptLanguage) ?? 'pine']}” mode. To change mode, add it as a new instance.`));
             return;
         }
         const source = this.source();
         this.clearMarkers();
         if (!(await this.gate(source))) return;
-        this.log('info', 'Actualizando el indicador vinculado…');
+        this.log('info', L('Actualizando el indicador vinculado…', 'Updating the linked indicator…'));
         const res = await updateScript(handle, source);
         if (!res.ok) {
-            this.reportError('Error al actualizar (sigue corriendo la versión anterior)', res.error ?? 'desconocido');
+            this.reportError(L('Error al actualizar (sigue corriendo la versión anterior)', 'Update failed (the previous version keeps running)'), res.error ?? L('desconocido', 'unknown'));
             return;
         }
         this.lastError = null;
         this.ctx.stateChanged();
         this.paintHeader();
-        this.log('ok', `Indicador «${parseMeta(source).title}» actualizado.`);
+        this.log('ok', L(`Indicador «${parseMeta(source).title}» actualizado.`, `Indicator “${parseMeta(source).title}” updated.`));
         this.logDataNotes(source);
     }
 
     removeLinked(): void {
         const handle = this.linked();
         if (!handle) {
-            this.log('warn', 'No hay un indicador vinculado en este gráfico.');
+            this.log('warn', L('No hay un indicador vinculado en este gráfico.', 'There is no linked indicator on this chart.'));
             return;
         }
         handle.remove();
@@ -480,12 +481,12 @@ class PineEditor {
         this.persistDoc();
         this.paintHeader();
         this.ctx.stateChanged();
-        this.log('ok', 'Indicador eliminado del gráfico.');
+        this.log('ok', L('Indicador eliminado del gráfico.', 'Indicator removed from the chart.'));
     }
 
     stop(): void {
         const lang = this.doc.language;
-        const n = stopScripts(lang, 'Ejecución detenida por el usuario.');
+        const n = stopScripts(lang, L('Ejecución detenida por el usuario.', 'Run stopped by the user.'));
         const linked = this.linked();
         if (linked) linked.setVisible(false);
         // The unit is shared by the scripts of this mode: restart the others in a fresh one.
@@ -494,21 +495,21 @@ class PineEditor {
             h.setVisible(false);
             h.setVisible(true);
         }
-        this.log(n ? 'ok' : 'info', n ? `Ejecución detenida (${LANGUAGE_LABEL[lang]}). El indicador vinculado quedó oculto; vuelve a mostrarlo o pulsa «Ejecutar».` : 'No había ejecuciones activas en este modo.');
+        this.log(n ? 'ok' : 'info', n ? L(`Ejecución detenida (${LANGUAGE_LABEL[lang]}). El indicador vinculado quedó oculto; vuelve a mostrarlo o pulsa «Ejecutar».`, `Run stopped (${LANGUAGE_LABEL[lang]}). The linked indicator is hidden; show it again or press “Run”.`) : L('No había ejecuciones activas en este modo.', 'There were no active runs in this mode.'));
     }
 
     // ── Library actions ─────────────────────────────────────────────────────────────
     async newDoc(language?: ScriptLanguage): Promise<void> {
         if (!(await this.confirmDiscard())) return;
         const lang = language ?? this.doc.language;
-        this.loadDoc({ name: lang === 'pine' ? 'Mi indicador' : 'Mi indicador JS', language: lang, source: lang === 'pine' ? BLANK_PINE : BLANK_JS });
-        this.log('info', 'Script nuevo.');
+        this.loadDoc({ name: lang === 'pine' ? L('Mi indicador', 'My indicator') : L('Mi indicador JS', 'My JS indicator'), language: lang, source: lang === 'pine' ? BLANK_PINE : BLANK_JS });
+        this.log('info', L('Script nuevo.', 'New script.'));
     }
 
     async openFromLibrary(): Promise<void> {
-        const pick = await pickDialog(this.ctx.host, 'Abrir de «Mis indicadores»', lib.scripts(), (s) => ({
+        const pick = await pickDialog(this.ctx.host, L('Abrir de «Mis indicadores»', 'Open from “My indicators”'), lib.scripts(), (s) => ({
             label: `${s.favorite ? '★ ' : ''}${s.name}`,
-            detail: `${LANGUAGE_LABEL[s.language]} · ${s.category} · ${fmtDate(s.updatedAt)}`,
+            detail: `${LANGUAGE_LABEL[s.language]} · ${categoryLabel(s.category)} · ${fmtDate(s.updatedAt)}`,
         }));
         if (pick) await this.openLibraryScript(pick.id);
     }
@@ -518,7 +519,7 @@ class PineEditor {
         if (!s) return;
         if (this.doc.libId !== id && !(await this.confirmDiscard())) return;
         this.loadDoc({ libId: s.id, name: s.name, language: s.language, source: s.source, linkedId });
-        this.log('info', `Abierto «${s.name}».`);
+        this.log('info', L(`Abierto «${s.name}».`, `Opened “${s.name}”.`));
     }
 
     /** Open the code behind a chart indicator (legend action). */
@@ -534,7 +535,7 @@ class PineEditor {
             source: handle.source,
             linkedId: handle.id,
         });
-        this.log('info', `Editando el código de «${parseMeta(handle.source).title}» (vinculado al gráfico).`);
+        this.log('info', L(`Editando el código de «${parseMeta(handle.source).title}» (vinculado al gráfico).`, `Editing the code of “${parseMeta(handle.source).title}” (linked to the chart).`));
     }
 
     async saveToLibrary(): Promise<void> {
@@ -542,7 +543,7 @@ class PineEditor {
         if (this.doc.libId && lib.getScript(this.doc.libId)) {
             lib.updateScript(this.doc.libId, { source, language: this.doc.language, name: this.doc.name });
         } else {
-            const name = await promptDialog(this.ctx.host, 'Guardar en «Mis indicadores»', 'Nombre', this.doc.name === 'Mi indicador' ? parseMeta(source).title : this.doc.name);
+            const name = await promptDialog(this.ctx.host, L('Guardar en «Mis indicadores»', 'Save to “My indicators”'), L('Nombre', 'Name'), this.doc.name === L('Mi indicador', 'My indicator') ? parseMeta(source).title : this.doc.name);
             if (!name) return;
             const s = lib.createScript({ name, source, language: this.doc.language, category: parseMeta(source).kind === 'strategy' ? 'Estrategias' : 'Otros' });
             this.doc.libId = s.id;
@@ -551,26 +552,26 @@ class PineEditor {
         this.savedSource = source;
         this.persistDoc();
         this.paintHeader();
-        this.log('ok', `Guardado en «Mis indicadores» como «${this.doc.name}».`);
-        this.ctx.toast(`Guardado: ${this.doc.name}`, 'success');
+        this.log('ok', L(`Guardado en «Mis indicadores» como «${this.doc.name}».`, `Saved to “My indicators” as “${this.doc.name}”.`));
+        this.ctx.toast(`${L('Guardado', 'Saved')}: ${this.doc.name}`, 'success');
     }
 
     async duplicate(): Promise<void> {
-        const name = await promptDialog(this.ctx.host, 'Duplicar script', 'Nombre de la copia', `${this.doc.name} (copia)`);
+        const name = await promptDialog(this.ctx.host, L('Duplicar script', 'Duplicate script'), L('Nombre de la copia', 'Name of the copy'), `${this.doc.name} (${L('copia', 'copy')})`);
         if (!name) return;
         const s = lib.createScript({ name, source: this.source(), language: this.doc.language });
         this.loadDoc({ libId: s.id, name: s.name, language: s.language, source: s.source });
-        this.log('ok', `Copia creada: «${s.name}».`);
+        this.log('ok', L(`Copia creada: «${s.name}».`, `Copy created: “${s.name}”.`));
     }
 
     async rename(): Promise<void> {
-        const name = await promptDialog(this.ctx.host, 'Renombrar script', 'Nombre', this.doc.name);
+        const name = await promptDialog(this.ctx.host, L('Renombrar script', 'Rename script'), L('Nombre', 'Name'), this.doc.name);
         if (!name) return;
         this.doc.name = name;
         if (this.doc.libId) lib.updateScript(this.doc.libId, { name });
         this.persistDoc();
         this.paintHeader();
-        this.log('ok', `Renombrado a «${name}».`);
+        this.log('ok', L(`Renombrado a «${name}».`, `Renamed to “${name}”.`));
     }
 
     async importFiles(): Promise<void> {
@@ -578,29 +579,29 @@ class PineEditor {
         let last: lib.LibraryScript | null = null;
         for (const f of files) {
             if (f.size > 2_000_000) {
-                this.log('error', `«${f.name}» es demasiado grande (máx. 2 MB).`);
+                this.log('error', L(`«${f.name}» es demasiado grande (máx. 2 MB).`, `“${f.name}” is too large (max 2 MB).`));
                 continue;
             }
             const source = await f.text();
             const language = lib.languageOfFile(f.name, source);
             last = lib.createScript({ name: f.name.replace(/\.(pine|txt|js|ts)$/i, ''), source, language });
-            this.log('ok', `Importado «${f.name}» (${LANGUAGE_LABEL[language]}) en «Mis indicadores».`);
+            this.log('ok', L(`Importado «${f.name}» (${LANGUAGE_LABEL[language]}) en «Mis indicadores».`, `Imported “${f.name}” (${LANGUAGE_LABEL[language]}) into “My indicators”.`));
         }
         if (last) await this.openLibraryScript(last.id);
     }
 
     exportFile(): void {
         downloadText(lib.safeFileName(this.doc.name) + lib.fileExtension(this.doc.language), this.source());
-        this.log('ok', 'Archivo exportado.');
+        this.log('ok', L('Archivo exportado.', 'File exported.'));
     }
 
     async adaptWithAi(): Promise<void> {
         const ok = await copyAiPrompt(this.source(), this.lastError);
         if (ok) {
-            this.log('ok', 'Prompt «Adaptar con IA» copiado al portapapeles (incluye versión de PineTS, error y código). Pégalo en ChatGPT o Claude; luego pega aquí el código devuelto y usa el modo «PineTS (JavaScript)» si te devuelve JavaScript.');
-            this.ctx.toast('Prompt copiado al portapapeles', 'success');
+            this.log('ok', L('Prompt «Adaptar con IA» copiado al portapapeles (incluye versión de PineTS, error y código). Pégalo en ChatGPT o Claude; luego pega aquí el código devuelto y usa el modo «PineTS (JavaScript)» si te devuelve JavaScript.', '“Adapt with AI” prompt copied to the clipboard (with the PineTS version, the error and the code). Paste it into ChatGPT or Claude; then paste the returned code here and use “PineTS (JavaScript)” mode if it returns JavaScript.'));
+            this.ctx.toast(L('Prompt copiado al portapapeles', 'Prompt copied to the clipboard'), 'success');
         } else {
-            this.log('error', 'No se pudo copiar al portapapeles.');
+            this.log('error', L('No se pudo copiar al portapapeles.', 'Could not copy to the clipboard.'));
         }
     }
 }
@@ -625,13 +626,13 @@ export function registerEditor(): void {
         target: 'topbar',
         align: 'left',
         icon: 'oc-code',
-        label: 'Editor Pine',
+        label: L('Editor Pine', 'Pine editor'),
         run: () => current?.toggle(),
     });
     registerLegendAction({
         id: 'oc.edit-code',
         icon: 'oc-code',
-        tooltip: 'Editar código',
+        tooltip: L('Editar código', 'Edit code'),
         order: -10,
         when: (ind) => typeof ind.source === 'string',
         run: (_ctx, ind) => void current?.openIndicator(ind),

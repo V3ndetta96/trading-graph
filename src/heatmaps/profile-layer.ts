@@ -4,6 +4,7 @@
 // The liquidation heatmaps (liquidations.ts) hand their latest column over with
 // setLiqProfile(); this renderer layer paints whatever they have handed over.
 import { registerRendererLayer, type RendererLayerArgs } from '@luxalgo/vela/plugin';
+import { NUMBER_LOCALE, t } from '../app/i18n';
 
 export interface LiqProfile {
     /** Row k covers prices [(row0 + k) × step, (row0 + k + 1) × step). */
@@ -26,11 +27,11 @@ export function setLiqProfile(id: string, profile: LiqProfile | null): void {
     else profiles.delete(id);
 }
 
-const compact = new Intl.NumberFormat('es-AR', { notation: 'compact', maximumFractionDigits: 1 });
+const compact = new Intl.NumberFormat(NUMBER_LOCALE, { notation: 'compact', maximumFractionDigits: 1 });
 
 const SIDE = {
-    shorts: { fill: ['rgba(124, 98, 255, 0.5)', 'rgba(160, 128, 255, 0.34)', 'rgba(214, 190, 255, 0.16)'], edge: 'rgba(206, 186, 255, 0.95)', total: '#46d9b0', label: '▲ Cortos' },
-    longs: { fill: ['rgba(124, 98, 255, 0.5)', 'rgba(160, 128, 255, 0.34)', 'rgba(214, 190, 255, 0.16)'], edge: 'rgba(206, 186, 255, 0.95)', total: '#ff7043', label: '▼ Largos' },
+    shorts: { fill: ['rgba(124, 98, 255, 0.5)', 'rgba(160, 128, 255, 0.34)', 'rgba(214, 190, 255, 0.16)'], edge: 'rgba(206, 186, 255, 0.95)', total: '#46d9b0', label: `▲ ${t('Cortos', 'Shorts')}` },
+    longs: { fill: ['rgba(124, 98, 255, 0.5)', 'rgba(160, 128, 255, 0.34)', 'rgba(214, 190, 255, 0.16)'], edge: 'rgba(206, 186, 255, 0.95)', total: '#ff7043', label: `▼ ${t('Largos', 'Longs')}` },
 } as const;
 
 interface Point {

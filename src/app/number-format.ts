@@ -6,6 +6,7 @@
 // millones) on the axis and its labels, and in full with thousands separators in the legend
 // and the data window. Everything else keeps Vela's own formatting (`ctx.fallback()`).
 import type { VelaFormatters } from '@luxalgo/vela';
+import { NUMBER_LOCALE } from './i18n';
 
 /** Surfaces drawn inside the price-axis column. */
 const AXIS_SURFACES = new Set(['priceAxis', 'crosshair', 'lastPrice']);
@@ -14,13 +15,13 @@ const COMPACT_FROM = 1e6;
 /** Characters that fit in the axis column at its font size. */
 const AXIS_CHARS = 9;
 
-const compactEs = new Intl.NumberFormat('es', { notation: 'compact', compactDisplay: 'short', maximumFractionDigits: 2 });
+const compactEs = new Intl.NumberFormat(NUMBER_LOCALE, { notation: 'compact', compactDisplay: 'short', maximumFractionDigits: 2 });
 const grouped = new Map<number, Intl.NumberFormat>();
 function fullEs(value: number, decimals: number): string {
     const d = Math.max(0, Math.min(8, Math.round(decimals)));
     let nf = grouped.get(d);
     if (!nf) {
-        nf = new Intl.NumberFormat('es', { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: true });
+        nf = new Intl.NumberFormat(NUMBER_LOCALE, { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: true });
         grouped.set(d, nf);
     }
     return nf.format(value);

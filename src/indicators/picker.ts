@@ -10,6 +10,7 @@ import { editor } from '../pine/editor';
 import * as lib from '../pine/library';
 import { addLibraryScript } from '../pine/library-panel';
 import { LANGUAGE_LABEL, parseMeta } from '../pine/scripts';
+import { categoryLabel, t } from '../app/i18n';
 
 type Entry =
     | { key: string; kind: 'native'; type: string; title: string; category: string; words: string; inputs?: Record<string, InputValue> }
@@ -43,12 +44,12 @@ const ALIASES: Array<{ key: string; type: string; title: string; category: strin
     ...['WMA', 'HMA', 'VWMA', 'DEMA', 'TEMA', 'ALMA', 'KAMA', 'LSMA', 'McGinley'].map((ma) => ({
         key: `a:${ma}`,
         type: 'moving-average',
-        title: `${ma} · Media móvil (${ma})`,
+        title: t(`${ma} · Media móvil (${ma})`, `${ma} · Moving average (${ma})`),
         category: 'Medias móviles',
         words: `${ma} media móvil moving average`,
         inputs: { maType: ma },
     })),
-    { key: 'a:DMI', type: 'average-directional-index', title: 'DMI · Índice de movimiento direccional (+DI/−DI/ADX)', category: 'Tendencia', words: 'DMI directional movement +DI -DI ADX' },
+    { key: 'a:DMI', type: 'average-directional-index', title: t('DMI · Índice de movimiento direccional (+DI/−DI/ADX)', 'DMI · Directional movement index (+DI/−DI/ADX)'), category: 'Tendencia', words: 'DMI directional movement +DI -DI ADX' },
 ];
 
 const CATEGORIES = ['Favoritos', 'Todos', 'Medias móviles', 'Tendencia', 'Momentum', 'Volatilidad', 'Bandas y canales', 'Volumen', 'Liquidez', 'Otros', 'Mis indicadores', 'Ejemplos', 'En el gráfico'];
@@ -86,7 +87,7 @@ export async function openIndicatorPicker(ctx: WidgetContext): Promise<void> {
     let query = '';
     const favs = favorites();
 
-    const search = h('input.oc-input.oc-picker-search', { type: 'search', placeholder: 'Buscar indicador: RSI, MACD, Bollinger, WMA, VWAP…', 'aria-label': 'Buscar indicadores', 'data-testid': 'picker-search' });
+    const search = h('input.oc-input.oc-picker-search', { type: 'search', placeholder: t('Buscar indicador: RSI, MACD, Bollinger, WMA, VWAP…', 'Search indicator: RSI, MACD, Bollinger, WMA, VWAP…'), 'aria-label': t('Buscar indicadores', 'Search indicators'), 'data-testid': 'picker-search' });
     const cats = h('div.oc-picker-cats', { role: 'tablist' });
     const list = h('div.oc-picker-list', { 'data-testid': 'picker-list' });
     const body = h('div.oc-picker', {}, search, h('div.oc-picker-main', {}, cats, list));
@@ -95,7 +96,7 @@ export async function openIndicatorPicker(ctx: WidgetContext): Promise<void> {
         cats.replaceChildren();
         for (const c of CATEGORIES) {
             const count = c === 'En el gráfico' ? ctx.chart.indicators().length : null;
-            const b = h('button.oc-picker-cat', { type: 'button', role: 'tab', 'aria-selected': c === category ? 'true' : 'false', 'data-cat': c }, c === 'Favoritos' ? icon('oc-star-fill') : null, h('span', { text: c }), count !== null ? h('span.oc-badge', { text: String(count) }) : null);
+            const b = h('button.oc-picker-cat', { type: 'button', role: 'tab', 'aria-selected': c === category ? 'true' : 'false', 'data-cat': c }, c === 'Favoritos' ? icon('oc-star-fill') : null, h('span', { text: categoryLabel(c) }), count !== null ? h('span.oc-badge', { text: String(count) }) : null);
             b.onclick = () => {
                 category = c;
                 paint();
@@ -122,7 +123,7 @@ export async function openIndicatorPicker(ctx: WidgetContext): Promise<void> {
 
     const paintOnChart = (): void => {
         const handles = ctx.chart.indicators();
-        if (!handles.length) list.append(h('div.oc-empty', { text: 'No hay indicadores en el gráfico.' }));
+        if (!handles.length) list.append(h('div.oc-empty', { text: t('No hay indicadores en el gráfico.', 'No indicators on the chart.') }));
         for (const ind of handles) {
             const title = ind.source ? parseMeta(ind.source).title : ind.title;
             const row = h(
@@ -135,11 +136,11 @@ export async function openIndicatorPicker(ctx: WidgetContext): Promise<void> {
                     ctx.stateChanged();
                     paint();
                 } }),
-                ind.source ? btn('Editar código', { icon: 'oc-code', onClick: () => {
+                ind.source ? btn(t('Editar código', 'Edit code'), { icon: 'oc-code', onClick: () => {
                     void editor()?.openIndicator(ind);
                     dlg.hide();
                 } }) : null,
-                btn('Eliminar del gráfico', { icon: 'oc-trash', onClick: () => {
+                btn(t('Eliminar del gráfico', 'Remove from chart'), { icon: 'oc-trash', onClick: () => {
                     ind.remove();
                     ctx.stateChanged();
                     paint();
@@ -155,12 +156,12 @@ export async function openIndicatorPicker(ctx: WidgetContext): Promise<void> {
         if (!query && category === 'En el gráfico') return paintOnChart();
         const items = all.filter(visible);
         if (!items.length) {
-            list.append(h('div.oc-empty', { text: category === 'Favoritos' && !query ? 'Marca indicadores con ★ para verlos aquí.' : 'Sin resultados.' }));
+            list.append(h('div.oc-empty', { text: category === 'Favoritos' && !query ? t('Marca indicadores con ★ para verlos aquí.', 'Mark indicators with ★ to see them here.') : t('Sin resultados.', 'No results.') }));
             return;
         }
         for (const e of items) {
             const fav = favs.has(e.key);
-            const star = btn(fav ? 'Quitar de favoritos' : 'Agregar a favoritos', { icon: fav ? 'oc-star-fill' : 'oc-star', cls: 'oc-star' + (fav ? ' on' : '') });
+            const star = btn(fav ? t('Quitar de favoritos', 'Remove from favorites') : t('Agregar a favoritos', 'Add to favorites'), { icon: fav ? 'oc-star-fill' : 'oc-star', cls: 'oc-star' + (fav ? ' on' : '') });
             star.onclick = (ev) => {
                 ev.stopPropagation();
                 if (favs.has(e.key)) favs.delete(e.key);
@@ -170,15 +171,15 @@ export async function openIndicatorPicker(ctx: WidgetContext): Promise<void> {
             };
             const row = h(
                 'div.oc-picker-row',
-                { role: 'button', tabindex: 0, 'data-testid': 'picker-row', 'data-key': e.key, title: 'Agregar al gráfico' },
+                { role: 'button', tabindex: 0, 'data-testid': 'picker-row', 'data-key': e.key, title: t('Agregar al gráfico', 'Add to chart') },
                 star,
                 h('span.oc-picker-title', { text: e.title }),
-                h('span.oc-muted', { text: e.kind === 'native' ? e.category : `${e.example ? 'Ejemplo' : 'Mi indicador'} · ${e.category}` }),
+                h('span.oc-muted', { text: e.kind === 'native' ? categoryLabel(e.category) : `${e.example ? t('Ejemplo', 'Example') : t('Mi indicador', 'My indicator')} · ${categoryLabel(e.category)}` }),
             );
             const add = async (): Promise<void> => {
                 if (e.kind === 'native') {
                     ctx.addNativeIndicator(e.type, { inputs: e.inputs, presetDefault: true });
-                    ctx.toast(`Agregado: ${e.title}`, 'success');
+                    ctx.toast(`${t('Agregado', 'Added')}: ${e.title}`, 'success');
                 } else {
                     await addLibraryScript(ctx, e.id);
                 }
@@ -198,7 +199,7 @@ export async function openIndicatorPicker(ctx: WidgetContext): Promise<void> {
     });
 
     const dlg: Dialog = new Dialog({
-        title: 'Indicadores',
+        title: t('Indicadores', 'Indicators'),
         content: body,
         host: ctx.host,
         className: 'oc-picker-dialog',
@@ -227,7 +228,7 @@ export function registerIndicatorPicker(): void {
         target: 'topbar',
         align: 'left',
         icon: 'oc-indicators',
-        label: 'Indicadores',
+        label: t('Indicadores', 'Indicators'),
         run: (ctx) => void openIndicatorPicker(ctx),
     });
 }

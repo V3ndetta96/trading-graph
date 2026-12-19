@@ -13,6 +13,7 @@ import { registerHistoryAutoload } from './market/history';
 import { registerLocale } from '@luxalgo/vela/plugin';
 import es from '@luxalgo/vela/locales/es';
 import { ES_EXTRA } from './app/locale-es-extra';
+import { LANG } from './app/i18n';
 import { PineWorkerEngine } from '@luxalgo/vela-pinets';
 import { setWorkspace } from './app/app';
 import { registerBackup } from './app/backup';
@@ -37,8 +38,11 @@ import '@fontsource-variable/montserrat'; // brandbook typeface, bundled locally
 import './styles/app.css';
 
 // Contributions register at import time, before the shell is built (Vela SDK rule).
-registerLocale(es);
-registerLocale(ES_EXTRA);
+// Vela's chrome is English by default; Spanish comes from its pack plus the strings it lacks.
+if (LANG === 'es') {
+    registerLocale(es);
+    registerLocale(ES_EXTRA);
+}
 registerAppIcons();
 registerThemes();
 registerThemeActions();
@@ -76,7 +80,7 @@ const ws = new VelaWorkspace('#app', {
     // No background watermark (symbol/timeframe). Vela's small attribution link stays: its licence requires it.
     watermark: false,
     theme: THEME_IDS[mode],
-    locale: 'es',
+    locale: LANG,
     // Huge values (e.g. a global M2 sum) read compact on the fixed-width price axis.
     formatters: APP_FORMATTERS,
     autofocus: true,
@@ -108,7 +112,7 @@ const ws = new VelaWorkspace('#app', {
     timeframes: ['1', '3', '5', '15', '30', '60', '120', '240', '360', '480', '720', 'D', '3D', 'W', 'M'],
     topbar: {
         left: ['oc.brand', 'oc.pages', 'symbol', 'compare', 'timeframes', 'style', 'indicators', 'oc.editor', 'oc.replay', 'layout', 'undo-redo'],
-        right: ['oc.status', 'actions', 'alerts', 'oc.theme', 'oc.backup', 'screenshot', 'fullscreen'],
+        right: ['oc.status', 'actions', 'alerts', 'oc.theme', 'oc.lang', 'oc.backup', 'screenshot', 'fullscreen'],
     },
     sidebar: { top: ['oc.watchlist', 'oc.alerts', 'oc.library', 'oc.tester', '|', 'objects', 'dataWindow'] },
     persist: pageStorageKey(page),

@@ -14,6 +14,8 @@ import { chromium, devices, type BrowserContext, type Page } from '@playwright/t
 import { get, unzipFirst } from '../server/derivatives.ts';
 
 const OUT = process.argv[2] ?? 'capturas';
+/** CAPTURE_LANG=en: the app in English (for the English guide). */
+const EN = process.env.CAPTURE_LANG === 'en';
 const PORT = 4173;
 export const APP = `http://127.0.0.1:${PORT}/trading-graph/`;
 export const SPOT = 'https://data.binance.vision/data/spot';
@@ -301,13 +303,19 @@ async function main(): Promise<void> {
         for (const view of VIEWS) {
             for (const shot of SHOTS) {
                 // A new context per screenshot: the page opens for the first time, as set up.
-                const ctx = await browser.newContext({ ...view.options, locale: 'es-AR', timezoneId: 'America/Argentina/Buenos_Aires' });
+                const ctx = await browser.newContext({ ...view.options, locale: EN ? 'en-US' : 'es-AR', timezoneId: 'America/Argentina/Buenos_Aires' });
                 await routes(ctx, data);
                 const p = await ctx.newPage();
                 p.on('pageerror', (e) => console.log(`  error en la página (${shot.name}): ${e.message}`));
-                await p.goto(`${APP}?pagina=${shot.page}`);
+                await p.goto(`${APP}?lang=${EN ? 'en' : 'es'}&pagina=${shot.page}`);
                 await p.waitForTimeout(30_000);
                 await shot.then?.(p);
+                // What ended up on the chart, and any script that failed: the log shows it.
+                const report = await p.evaluate(() => {
+                    const ws = (window as unknown as { __ws: { chart: { indicators(): Array<{ title: string; source?: string; nativeType?: string; inputs: readonly unknown[] }> } } }).__ws;
+                    return ws.chart.indicators().map((h) => `${h.source ? (/^(?:indicator|strategy)\("([^"]+)"/m.exec(h.source)?.[1] ?? h.title) : h.nativeType} (${h.inputs.length})`);
+                });
+                console.log(`  en el gráfico: ${report.join(' | ')}`);
                 await p.mouse.move(view.tag === 'celular' ? 5 : 700, 10); // no hover lens on the map
                 await p.waitForTimeout(1500);
                 const file = join(OUT, `${shot.name}-${view.tag}.jpg`);

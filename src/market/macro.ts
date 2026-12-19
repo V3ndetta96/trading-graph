@@ -13,6 +13,7 @@ import type { BarRange, DataProvider, OHLCV, ProviderInfo, SymbolDescriptor, Sym
 import { workspace } from '../app/app';
 import { CHAIN_BY_CODE, CHAIN_SERIES, chainPrefix, FX_CURRENCIES, M2_BY_CODE, M2_SERIES, MACRO_PREFIXES, parseFxPair } from './macro-catalog';
 import { bucketOf } from './three-day';
+import { t } from '../app/i18n';
 
 type Point = [time: number, value: number];
 type Kind = 'm2' | 'fx' | 'chain';
@@ -41,7 +42,7 @@ function tell(key: string, text: string, kind: 'info' | 'error'): void {
 // script asks for dozens of series at once, and without a network they all fail together.
 const problems = { failed: new Map<string, string>(), stale: new Set<string>() };
 let flushTimer = 0;
-const listOf = (xs: string[]): string => (xs.length > 5 ? `${xs.slice(0, 5).join(', ')} y ${xs.length - 5} más` : xs.join(', '));
+const listOf = (xs: string[]): string => (xs.length > 5 ? `${xs.slice(0, 5).join(', ')} ${t('y', 'and')} ${xs.length - 5} ${t('más', 'more')}` : xs.join(', '));
 
 function flushProblems(): void {
     flushTimer = 0;
@@ -49,9 +50,9 @@ function flushProblems(): void {
     const parts: string[] = [];
     if (problems.failed.size) {
         const [reason] = problems.failed.values();
-        parts.push(`No se pudieron cargar ${listOf([...problems.failed.keys()])}: ${reason}.`);
+        parts.push(t(`No se pudieron cargar ${listOf([...problems.failed.keys()])}: ${reason}.`, `Could not load ${listOf([...problems.failed.keys()])}: ${reason}.`));
     }
-    if (problems.stale.size) parts.push(`La fuente oficial no respondió: se muestra la última copia guardada de ${listOf([...problems.stale])}.`);
+    if (problems.stale.size) parts.push(t(`La fuente oficial no respondió: se muestra la última copia guardada de ${listOf([...problems.stale])}.`, `The official source did not respond: showing the last saved copy of ${listOf([...problems.stale])}.`));
     if (parts.length) workspace()?.toast(parts.join(' '), problems.failed.size ? 'error' : 'info', 12_000);
     problems.failed.clear();
     problems.stale.clear();
@@ -81,7 +82,7 @@ function loadSeries(kind: Kind, code: string): Promise<Point[]> {
         const res = await fetch(seriesUrl(kind, code), { cache: 'no-cache' });
         const body = (await res.json().catch(() => ({}))) as { points?: Point[]; stale?: boolean; source?: string; error?: string; updatedAt?: string };
         if (!res.ok || !Array.isArray(body.points)) {
-            throw new Error(body.error ?? (__STATIC_BUILD__ ? `la serie todavía no está publicada (${res.status})` : `el servidor local respondió ${res.status}`));
+            throw new Error(body.error ?? (__STATIC_BUILD__ ? t(`la serie todavía no está publicada (${res.status})`, `the series is not published yet (${res.status})`) : t(`el servidor local respondió ${res.status}`, `the local server answered ${res.status}`)));
         }
         // The published files are renewed every day: one older than 3 days means its source kept failing.
         const old = __STATIC_BUILD__ && Date.now() - (Date.parse(body.updatedAt ?? '') || 0) > 3 * DAY;
@@ -124,22 +125,22 @@ function symbolNode(text: string, ownPrefix: string): Node {
     const prefix = (colon < 0 ? ownPrefix : text.slice(0, colon)).toUpperCase();
     const ticker = (colon < 0 ? text : text.slice(colon + 1)).toUpperCase();
     if (!MACRO_PREFIXES.includes(prefix)) {
-        throw new Error(`«${text}» no es un dato macro: en una operación solo se pueden combinar símbolos ECONOMICS:, FX:, FX_IDC:, MINING: y STABLE:`);
+        throw new Error(t(`«${text}» no es un dato macro: en una operación solo se pueden combinar símbolos ECONOMICS:, FX:, FX_IDC:, MINING: y STABLE:`, `“${text}” is not macro data: an operation can only combine ECONOMICS:, FX:, FX_IDC:, MINING: and STABLE: symbols`));
     }
     if (prefix === 'MINING' || prefix === 'STABLE') {
         const s = CHAIN_BY_CODE.get(ticker);
         if (!s || chainPrefix(s) !== prefix) {
             const codes = CHAIN_SERIES.filter((c) => chainPrefix(c) === prefix).map((c) => c.code);
-            throw new Error(`${prefix}:${ticker} no está disponible (hay: ${codes.join(', ')})`);
+            throw new Error(t(`${prefix}:${ticker} no está disponible (hay: ${codes.join(', ')})`, `${prefix}:${ticker} is not available (available: ${codes.join(', ')})`));
         }
         return { k: 'series', kind: 'chain', code: ticker };
     }
     if (prefix === 'ECONOMICS') {
-        if (!M2_BY_CODE.has(ticker)) throw new Error(`ECONOMICS:${ticker} no está disponible (hay M2 de: ${M2_SERIES.map((s) => s.code).join(', ')})`);
+        if (!M2_BY_CODE.has(ticker)) throw new Error(t(`ECONOMICS:${ticker} no está disponible (hay M2 de: ${M2_SERIES.map((s) => s.code).join(', ')})`, `ECONOMICS:${ticker} is not available (M2 available for: ${M2_SERIES.map((s) => s.code).join(', ')})`));
         return { k: 'series', kind: 'm2', code: ticker };
     }
     const pair = parseFxPair(ticker);
-    if (!pair) throw new Error(`${prefix}:${ticker} no está disponible (monedas: ${Object.keys(FX_CURRENCIES).join(', ')})`);
+    if (!pair) throw new Error(t(`${prefix}:${ticker} no está disponible (monedas: ${Object.keys(FX_CURRENCIES).join(', ')})`, `${prefix}:${ticker} is not available (currencies: ${Object.keys(FX_CURRENCIES).join(', ')})`));
     // US dollars per BASE divided by US dollars per QUOTE = QUOTE per BASE.
     const leg = (cur: string): Node => (cur === 'USD' ? { k: 'num', v: 1 } : { k: 'series', kind: 'fx', code: cur });
     return { k: 'op', op: '/', a: leg(pair[0]), b: leg(pair[1]) };
@@ -153,7 +154,7 @@ function parse(ticker: string, ownPrefix: string): Node {
     while (pos < text.length) {
         TOKEN.lastIndex = pos;
         const m = TOKEN.exec(text);
-        if (!m) throw new Error(`No se entiende «${text}» desde «${text.slice(pos)}»`);
+        if (!m) throw new Error(t(`No se entiende «${text}» desde «${text.slice(pos)}»`, `Cannot parse “${text}” from “${text.slice(pos)}”`));
         tokens.push(m[1] ?? m[2] ?? m[3]!);
         pos = TOKEN.lastIndex;
     }
@@ -176,21 +177,21 @@ function parse(ticker: string, ownPrefix: string): Node {
         return node;
     };
     const factor = (): Node => {
-        const t = tokens[i++];
-        if (t === undefined) throw new Error(`Falta un término al final de «${text}»`);
-        if (t === '-') return { k: 'neg', a: factor() };
-        if (t === '+') return factor();
-        if (t === '(') {
+        const tok = tokens[i++];
+        if (tok === undefined) throw new Error(t(`Falta un término al final de «${text}»`, `A term is missing at the end of “${text}”`));
+        if (tok === '-') return { k: 'neg', a: factor() };
+        if (tok === '+') return factor();
+        if (tok === '(') {
             const node = expr();
-            if (tokens[i++] !== ')') throw new Error(`Falta «)» en «${text}»`);
+            if (tokens[i++] !== ')') throw new Error(t(`Falta «)» en «${text}»`, `Missing “)” in “${text}”`));
             return node;
         }
-        if (/^\d/.test(t)) return { k: 'num', v: Number(t) };
-        if (/^[A-Za-z_]/.test(t)) return symbolNode(t, ownPrefix);
-        throw new Error(`«${t}» fuera de lugar en «${text}»`);
+        if (/^\d/.test(tok)) return { k: 'num', v: Number(tok) };
+        if (/^[A-Za-z_]/.test(tok)) return symbolNode(tok, ownPrefix);
+        throw new Error(t(`«${tok}» fuera de lugar en «${text}»`, `“${tok}” out of place in “${text}”`));
     };
     const node = expr();
-    if (i < tokens.length) throw new Error(`«${tokens[i]}» fuera de lugar en «${text}»`);
+    if (i < tokens.length) throw new Error(t(`«${tokens[i]}» fuera de lugar en «${text}»`, `“${tokens[i]}” out of place in “${text}”`));
     return node;
 }
 
@@ -233,7 +234,7 @@ const fixed = (step: number): Grid => ({ start: (t) => Math.floor(t / step) * st
 export function gridOf(timeframe: string): Grid {
     const m = /^(\d*)([a-zA-Z]?)$/.exec(timeframe.trim());
     const n = m && m[1] ? Number(m[1]) : 1;
-    if (!m || !(n >= 1)) throw new Error(`Temporalidad no reconocida: ${timeframe}`);
+    if (!m || !(n >= 1)) throw new Error(`${t('Temporalidad no reconocida', 'Unknown timeframe')}: ${timeframe}`);
     switch (m[2]) {
         case '':
         case 'm':
@@ -265,7 +266,7 @@ export function gridOf(timeframe: string): Grid {
             return { start, next, approx: 31 * DAY * n };
         }
         default:
-            throw new Error(`Temporalidad no disponible para datos macro: ${timeframe}`);
+            throw new Error(`${t('Temporalidad no disponible para datos macro', 'Timeframe not available for macro data')}: ${timeframe}`);
     }
 }
 
@@ -292,7 +293,7 @@ export function sampler(points: readonly Point[]): (end: number) => number {
 
 // ── Provider ────────────────────────────────────────────────────────────────────────────
 
-const DISPLAY: Record<string, string> = { economics: 'Datos macro', fx: 'Divisas', fx_idc: 'Divisas', mining: 'Minería BTC', stable: 'Stablecoins' };
+const DISPLAY: Record<string, string> = { economics: t('Datos macro', 'Macro data'), fx: t('Divisas', 'FX'), fx_idc: t('Divisas', 'FX'), mining: t('Minería BTC', 'BTC mining'), stable: 'Stablecoins' };
 
 /** Whether a provider name belongs to this module (for the status bar). */
 export const isMacroProvider = (name: string | undefined): boolean => !!name && name in DISPLAY;
@@ -317,7 +318,7 @@ export class MacroProvider implements DataProvider {
 
     async listSymbols(): Promise<SymbolDescriptor[]> {
         if (this.name === 'economics') {
-            return M2_SERIES.map((s) => ({ ticker: s.code, description: `Oferta monetaria M2 · ${s.country} (${s.currency})`, type: 'economic' }));
+            return M2_SERIES.map((s) => ({ ticker: s.code, description: `${t('Oferta monetaria M2', 'M2 money supply')} · ${s.country} (${s.currency})`, type: 'economic' }));
         }
         if (this.name === 'mining' || this.name === 'stable') {
             const prefix = this.name === 'mining' ? 'MINING' : 'STABLE';
@@ -352,7 +353,7 @@ export class MacroProvider implements DataProvider {
         }
         return {
             ticker,
-            description: single ? `Oferta monetaria M2 · ${single.country} (${single.currency})` : ticker,
+            description: single ? `${t('Oferta monetaria M2', 'M2 money supply')} · ${single.country} (${single.currency})` : ticker,
             type: monthly ? 'economic' : 'forex',
             timezone: 'Etc/UTC',
             session: '24x7',
@@ -373,8 +374,8 @@ export class MacroProvider implements DataProvider {
                 tell(
                     'first-download',
                     __STATIC_BUILD__
-                        ? 'Cargando datos macro y de minería publicados…'
-                        : 'Descargando datos oficiales (M2, tipos de cambio, minería). La primera vez puede tardar hasta un minuto; después quedan guardados.',
+                        ? t('Cargando datos macro y de minería publicados…', 'Loading published macro and mining data…')
+                        : t('Descargando datos oficiales (M2, tipos de cambio, minería). La primera vez puede tardar hasta un minuto; después quedan guardados.', 'Downloading official data (M2, exchange rates, mining). The first time can take up to a minute; then it is saved.'),
                     'info',
                 ),
             2500,

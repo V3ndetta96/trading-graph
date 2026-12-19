@@ -12,6 +12,7 @@ const ICONS: Record<string, string> = {
     'oc-tester': '<path d="M2 13.5h12"/><path d="M3 11l3-3.5 2.5 2L13 4"/><path d="M10.5 4H13v2.5"/>',
     'oc-replay': '<path d="M3 3v4h4"/><path d="M3.3 7A5 5 0 1 1 4.5 11.5"/><path d="m7.5 6 3 2-3 2z"/>',
     'oc-sun': '<circle cx="8" cy="8" r="3"/><path d="M8 1.5v1.5M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1 1M11.6 11.6l1 1M3.4 12.6l1-1M11.6 4.4l1-1"/>',
+    'oc-globe': '<circle cx="8" cy="8" r="6"/><path d="M2 8h12M8 2c1.8 1.7 2.6 3.7 2.6 6S9.8 12.3 8 14M8 2C6.2 3.7 5.4 5.7 5.4 8s.8 4.3 2.6 6"/>',
     'oc-moon': '<path d="M13 9.5A5.5 5.5 0 1 1 6.5 3a4.5 4.5 0 0 0 6.5 6.5z"/>',
     'oc-backup': '<path d="M8 2v8M5 7l3 3 3-3"/><path d="M2.5 11v2.5h11V11"/>',
     'oc-play': '<path d="m5 3.5 7 4.5-7 4.5z"/>',
