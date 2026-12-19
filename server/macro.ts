@@ -513,7 +513,32 @@ const CHAIN_FETCHERS: Record<string, () => Promise<Fetched>> = {
         const { url, rows } = await mempoolBlocks('rewards', 'avgRewards');
         return { url, points: clean(rows.map((r) => [r.t, subsidyAt(r.h)])) };
     },
+    // Stablecoins (STABLE:), DefiLlama. The total adds every peg, converted to dollars.
+    TOTAL: async () => {
+        const url = `${LLAMA}/stablecoincharts/all`;
+        const rows = JSON.parse(await fetchText(url, 'application/json')) as Array<{ date: string; totalCirculatingUSD?: Record<string, number> }>;
+        const sum = (o: Record<string, number> | undefined): number => Object.values(o ?? {}).reduce((a, b) => a + (Number.isFinite(b) ? b : 0), 0);
+        return { url, points: clean(rows.map((r): Point => [dayOf(Number(r.date)), sum(r.totalCirculatingUSD)]).filter(([, v]) => v > 0)) };
+    },
+    USDT: () => llamaCoin(1),
+    USDC: () => llamaCoin(2),
 };
+
+const LLAMA = 'https://stablecoins.llama.fi';
+/** One stablecoin's supply in dollars: the chart of that coin, or its page if the chart fails. */
+async function llamaCoin(id: number): Promise<Fetched> {
+    try {
+        const url = `${LLAMA}/stablecoincharts/all?stablecoin=${id}`;
+        const rows = JSON.parse(await fetchText(url, 'application/json')) as Array<{ date: string; totalCirculatingUSD?: { peggedUSD?: number } }>;
+        const points = clean(rows.map((r): Point => [dayOf(Number(r.date)), Number(r.totalCirculatingUSD?.peggedUSD)]).filter(([, v]) => v > 0));
+        if (points.length > 100) return { url, points };
+    } catch {
+        /* the coin's page below */
+    }
+    const url = `${LLAMA}/stablecoin/${id}`;
+    const body = JSON.parse(await fetchText(url, 'application/json')) as { tokens?: Array<{ date: number; circulating?: { peggedUSD?: number } }> };
+    return { url, points: clean((body.tokens ?? []).map((r): Point => [dayOf(Number(r.date)), Number(r.circulating?.peggedUSD)]).filter(([, v]) => v > 0)) };
+}
 
 // ── Cache ───────────────────────────────────────────────────────────────────────────────
 

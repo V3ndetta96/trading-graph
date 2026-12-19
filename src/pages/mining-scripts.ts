@@ -10,11 +10,11 @@
 //   cost per BTC = energy (kWh) × price (USD/kWh) / reward per block (BTC). It does not use the
 //   daily hashrate estimate, which is noisy.
 
-const BARS_PER_DAY = `// Días que abarca cada vela (diario, 3D, semanal, mensual o intradía)
+export const BARS_PER_DAY = `// Días que abarca cada vela (diario, 3D, semanal, mensual o intradía)
 daysPerBar = timeframe.isdaily ? timeframe.multiplier : timeframe.isweekly ? 7.0 * timeframe.multiplier : timeframe.ismonthly ? 30.4375 * timeframe.multiplier : timeframe.multiplier / 1440.0
 barsFor(days) => math.max(1, math.round(days / daysPerBar))`;
 
-const FLEET_EFFICIENCY = `// Eficiencia media de la flota (J/TH), interpolada entre estimaciones públicas:
+export const FLEET_EFFICIENCY = `// Eficiencia media de la flota (J/TH), interpolada entre estimaciones públicas:
 // 89 J/TH en julio de 2018 y 33 J/TH en mayo de 2023 (Universidad de Cambridge),
 // y el valor actual elegido (20 J/TH en diciembre de 2025, J.P. Morgan). Antes de 2018,
 // según los equipos de cada época (S3/S5 en 2014-15, S7 en 2016, S9 desde 2017).

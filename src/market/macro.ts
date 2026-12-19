@@ -11,7 +11,7 @@
 // open = high = low = close, since there is one value per period.
 import type { BarRange, DataProvider, OHLCV, ProviderInfo, SymbolDescriptor, SymbolInfo } from '@luxalgo/vela';
 import { workspace } from '../app/app';
-import { CHAIN_BY_CODE, CHAIN_SERIES, FX_CURRENCIES, M2_BY_CODE, M2_SERIES, MACRO_PREFIXES, parseFxPair } from './macro-catalog';
+import { CHAIN_BY_CODE, CHAIN_SERIES, chainPrefix, FX_CURRENCIES, M2_BY_CODE, M2_SERIES, MACRO_PREFIXES, parseFxPair } from './macro-catalog';
 import { bucketOf } from './three-day';
 
 type Point = [time: number, value: number];
@@ -65,7 +65,8 @@ function report(kind: 'failed' | 'stale', series: string, reason = ''): void {
     flushTimer ||= window.setTimeout(flushProblems, 1500);
 }
 
-const seriesLabel = (kind: Kind, code: string): string => (kind === 'm2' ? `ECONOMICS:${code}` : kind === 'chain' ? `MINING:${code}` : `${code}/USD`);
+const seriesLabel = (kind: Kind, code: string): string =>
+    kind === 'm2' ? `ECONOMICS:${code}` : kind === 'chain' ? `${chainPrefix(CHAIN_BY_CODE.get(code) ?? { code, name: '', unit: '', source: '' })}:${code}` : `${code}/USD`;
 
 /** Where a series is read: the local server on the PC, the published daily files elsewhere. */
 const seriesUrl = (kind: Kind, code: string): string =>
@@ -111,10 +112,14 @@ function symbolNode(text: string, ownPrefix: string): Node {
     const prefix = (colon < 0 ? ownPrefix : text.slice(0, colon)).toUpperCase();
     const ticker = (colon < 0 ? text : text.slice(colon + 1)).toUpperCase();
     if (!MACRO_PREFIXES.includes(prefix)) {
-        throw new Error(`«${text}» no es un dato macro: en una operación solo se pueden combinar símbolos ECONOMICS:, FX:, FX_IDC: y MINING:`);
+        throw new Error(`«${text}» no es un dato macro: en una operación solo se pueden combinar símbolos ECONOMICS:, FX:, FX_IDC:, MINING: y STABLE:`);
     }
-    if (prefix === 'MINING') {
-        if (!CHAIN_BY_CODE.has(ticker)) throw new Error(`MINING:${ticker} no está disponible (hay: ${CHAIN_SERIES.map((s) => s.code).join(', ')})`);
+    if (prefix === 'MINING' || prefix === 'STABLE') {
+        const s = CHAIN_BY_CODE.get(ticker);
+        if (!s || chainPrefix(s) !== prefix) {
+            const codes = CHAIN_SERIES.filter((c) => chainPrefix(c) === prefix).map((c) => c.code);
+            throw new Error(`${prefix}:${ticker} no está disponible (hay: ${codes.join(', ')})`);
+        }
         return { k: 'series', kind: 'chain', code: ticker };
     }
     if (prefix === 'ECONOMICS') {
@@ -275,7 +280,7 @@ export function sampler(points: readonly Point[]): (end: number) => number {
 
 // ── Provider ────────────────────────────────────────────────────────────────────────────
 
-const DISPLAY: Record<string, string> = { economics: 'Datos macro', fx: 'Divisas', fx_idc: 'Divisas', mining: 'Minería BTC' };
+const DISPLAY: Record<string, string> = { economics: 'Datos macro', fx: 'Divisas', fx_idc: 'Divisas', mining: 'Minería BTC', stable: 'Stablecoins' };
 
 /** Whether a provider name belongs to this module (for the status bar). */
 export const isMacroProvider = (name: string | undefined): boolean => !!name && name in DISPLAY;
@@ -283,7 +288,7 @@ export const isMacroProvider = (name: string | undefined): boolean => !!name && 
 export class MacroProvider implements DataProvider {
     private readonly parsed = new Map<string, Node>();
 
-    constructor(private readonly name: 'economics' | 'fx' | 'fx_idc' | 'mining') {}
+    constructor(private readonly name: 'economics' | 'fx' | 'fx_idc' | 'mining' | 'stable') {}
 
     private expression(ticker: string): Node {
         let node = this.parsed.get(ticker);
@@ -302,8 +307,9 @@ export class MacroProvider implements DataProvider {
         if (this.name === 'economics') {
             return M2_SERIES.map((s) => ({ ticker: s.code, description: `Oferta monetaria M2 · ${s.country} (${s.currency})`, type: 'economic' }));
         }
-        if (this.name === 'mining') {
-            return CHAIN_SERIES.map((s) => ({ ticker: s.code, description: `${s.name} · ${s.unit}`, type: 'economic' }));
+        if (this.name === 'mining' || this.name === 'stable') {
+            const prefix = this.name === 'mining' ? 'MINING' : 'STABLE';
+            return CHAIN_SERIES.filter((s) => chainPrefix(s) === prefix).map((s) => ({ ticker: s.code, description: `${s.name} · ${s.unit}`, type: 'economic' }));
         }
         if (this.name === 'fx') {
             return Object.keys(FX_CURRENCIES)
@@ -328,7 +334,7 @@ export class MacroProvider implements DataProvider {
                 session: '24x7',
                 ohlc: false,
                 volume: false,
-                mintick: 0.00000001,
+                mintick: chain?.prefix === 'STABLE' ? 1 : 0.00000001,
                 timeframes: { finest: '1', default: 'D' },
             };
         }

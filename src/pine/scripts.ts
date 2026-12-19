@@ -143,7 +143,8 @@ export function dataWarning(source: string): string | null {
             : '';
         parts.push(
             `Este script pide datos que Trading Graph no tiene: ${list}. Aquí hay datos de Binance, Coinbase y Hyperliquid, ` +
-                `el M2 de ${M2_SERIES.length} economías (ECONOMICS:) y tipos de cambio diarios (FX:, FX_IDC:), ` +
+                `el M2 de ${M2_SERIES.length} economías (ECONOMICS:), tipos de cambio diarios (FX:, FX_IDC:), minería de Bitcoin (MINING:), ` +
+                `stablecoins (STABLE:) y derivados (DERIV:), ` +
                 `así que esas series quedan vacías y lo que dependa de ellas no se dibuja (no es un problema de escala). ` +
                 `Si el mismo par cotiza en Binance (por ejemplo BYBIT:BTCUSDT), se usan los datos de Binance.${hip3}`,
         );
@@ -151,7 +152,7 @@ export function dataWarning(source: string): string | null {
     if (operations.length) {
         parts.push(
             `Las operaciones entre símbolos de exchanges (${operations.slice(0, 3).join(', ')}) no están disponibles: ` +
-                `solo se pueden combinar datos macro (ECONOMICS:, FX:, FX_IDC:, MINING:), como en ECONOMICS:EUM2*FX:EURUSD.`,
+                `solo se pueden combinar datos macro (ECONOMICS:, FX:, FX_IDC:, MINING:, STABLE:), como en ECONOMICS:EUM2*FX:EURUSD.`,
         );
     }
     return parts.join(' ');

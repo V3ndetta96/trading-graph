@@ -3,6 +3,7 @@
 import type { ScriptLanguage } from './scripts';
 import { PUELL_BANDS_SCRIPT } from '../pages/mining-scripts';
 import { BASIS_SCRIPT, LIQUIDATIONS_SCRIPT, LSR_SCRIPT } from '../pages/deriv-scripts';
+import { DASHBOARD_SCRIPT, GLOBAL_LIQUIDITY_SCRIPT, STABLES_SCRIPT } from '../pages/macro-scripts';
 
 export interface ExampleScript {
     key: string;
@@ -297,10 +298,34 @@ if goFlat
         language: 'pine',
         source: LIQUIDATIONS_SCRIPT,
     },
+    {
+        key: 'stablecoins',
+        name: 'Oferta de stablecoins',
+        description: 'USDT, USDC y el resto en circulación (DefiLlama): variación de 30 y 7 días, o la oferta total. Crece cuando entra dinero nuevo a cripto.',
+        category: 'Liquidez',
+        language: 'pine',
+        source: STABLES_SCRIPT,
+    },
+    {
+        key: 'global-liquidity',
+        name: 'Liquidez global (M2 + stablecoins)',
+        description: 'M2 de 21 economías en dólares más las stablecoins, en billones de USD, con adelanto opcional para compararla con el precio.',
+        category: 'Liquidez',
+        language: 'pine',
+        source: GLOBAL_LIQUIDITY_SCRIPT,
+    },
+    {
+        key: 'daily-reading',
+        name: 'Lectura del día',
+        description: 'Cuadro con costo de producción, etapa del ciclo, Hash Ribbons, funding, interés abierto, stablecoins y liquidez global, con alertas.',
+        category: 'Liquidez',
+        language: 'pine',
+        source: DASHBOARD_SCRIPT,
+    },
 ];
 
 /** Examples added after the first release: offered once to libraries that already exist. */
-export const LATER_EXAMPLES: readonly string[] = ['puell-bands', 'basis', 'lsr', 'liquidations'];
+export const LATER_EXAMPLES: readonly string[] = ['puell-bands', 'basis', 'lsr', 'liquidations', 'stablecoins', 'global-liquidity', 'daily-reading'];
 
 export const BLANK_PINE = `//@version=6
 indicator("Mi indicador", overlay=true)

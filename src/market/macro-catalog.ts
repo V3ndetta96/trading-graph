@@ -130,8 +130,10 @@ export const FX_CURRENCIES: Readonly<Record<string, string>> = {
 // ── Bitcoin mining (prefix MINING:) ────────────────────────────────────────────────────
 
 export interface ChainSeries {
-    /** The code after `MINING:`. */
+    /** The code after the prefix (`MINING:` or `STABLE:`). */
     code: string;
+    /** The symbol prefix: Bitcoin network data or stablecoin supply. Default `MINING`. */
+    prefix?: 'MINING' | 'STABLE';
     /** What it is, in Spanish. */
     name: string;
     /** Unit of the values, in Spanish. */
@@ -141,6 +143,7 @@ export interface ChainSeries {
 }
 
 const MEMPOOL = 'mempool.space (API pública de minería)';
+const LLAMA = 'DefiLlama (API pública de stablecoins)';
 
 /** Bitcoin network series: daily values, from the first block. */
 export const CHAIN_SERIES: readonly ChainSeries[] = [
@@ -149,11 +152,18 @@ export const CHAIN_SERIES: readonly ChainSeries[] = [
     { code: 'REWARD', name: 'Recompensa media por bloque (subsidio + comisiones)', unit: 'BTC por bloque', source: MEMPOOL },
     { code: 'FEES', name: 'Comisiones medias por bloque', unit: 'BTC por bloque', source: MEMPOOL },
     { code: 'SUBSIDY', name: 'Subsidio por bloque (según halvings)', unit: 'BTC por bloque', source: MEMPOOL },
+    // Stablecoin supply (prefix STABLE:), daily, from DefiLlama: money already inside crypto,
+    // ready to buy. Published by the same daily job; only the prefix differs.
+    { code: 'TOTAL', prefix: 'STABLE', name: 'Oferta total de stablecoins', unit: 'USD', source: LLAMA },
+    { code: 'USDT', prefix: 'STABLE', name: 'Oferta de USDT (Tether)', unit: 'USD', source: LLAMA },
+    { code: 'USDC', prefix: 'STABLE', name: 'Oferta de USDC (Circle)', unit: 'USD', source: LLAMA },
 ];
+/** The prefix of a series of this list. */
+export const chainPrefix = (s: ChainSeries): 'MINING' | 'STABLE' => s.prefix ?? 'MINING';
 export const CHAIN_BY_CODE = new Map(CHAIN_SERIES.map((s) => [s.code, s]));
 
 /** Symbol prefixes this data serves (upper case, as in Pine). */
-export const MACRO_PREFIXES: readonly string[] = ['ECONOMICS', 'FX', 'FX_IDC', 'MINING'];
+export const MACRO_PREFIXES: readonly string[] = ['ECONOMICS', 'FX', 'FX_IDC', 'MINING', 'STABLE'];
 
 /** `EURUSD` → `['EUR', 'USD']` when both currencies are covered, else null. */
 export function parseFxPair(ticker: string): [string, string] | null {
@@ -167,6 +177,9 @@ export function macroSymbolSupported(prefix: string, ticker: string): boolean {
     const p = prefix.toUpperCase();
     if (p === 'ECONOMICS') return M2_BY_CODE.has(ticker.trim().toUpperCase());
     if (p === 'FX' || p === 'FX_IDC') return parseFxPair(ticker) !== null;
-    if (p === 'MINING') return CHAIN_BY_CODE.has(ticker.trim().toUpperCase());
+    if (p === 'MINING' || p === 'STABLE') {
+        const s = CHAIN_BY_CODE.get(ticker.trim().toUpperCase());
+        return !!s && chainPrefix(s) === p;
+    }
     return false;
 }

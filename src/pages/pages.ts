@@ -11,6 +11,7 @@ import { h } from '../app/ui';
 import { addScript, appScripts, parseMeta, persistSoon } from '../pine/scripts';
 import { MINING_PAGE_SCRIPTS } from './mining-scripts';
 import { DERIV_PAGE_SCRIPTS } from './deriv-scripts';
+import { DASHBOARD_PAGE_SCRIPTS } from './macro-scripts';
 import { LIQ_ESTIMATED } from '../heatmaps/liquidations';
 
 export interface PageSpec {
@@ -49,6 +50,12 @@ export const PAGES: readonly PageSpec[] = [
         title: 'Liquidez',
         description: 'Mapa de calor de liquidaciones sobre el precio: dónde se acumulan y hacia dónde puede ir a buscarlas el mercado.',
         initial: { symbol: 'BINANCE:BTCUSDT.P', timeframe: '60', logScale: false, scripts: [], native: [LIQ_ESTIMATED], noVolume: true },
+    },
+    {
+        id: 'tablero',
+        title: 'Tablero',
+        description: 'La lectura del día en un cuadro (costo, etapa, funding, interés abierto, stablecoins, liquidez global) con alertas, sobre el mapa de liquidaciones en diario.',
+        initial: { symbol: 'BINANCE:BTCUSDT', timeframe: 'D', logScale: true, scripts: DASHBOARD_PAGE_SCRIPTS, native: [LIQ_ESTIMATED], noVolume: true },
     },
 ];
 

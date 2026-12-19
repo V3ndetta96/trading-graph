@@ -24,7 +24,7 @@ import { withValidHistoryStart } from './market/hyperliquid-start';
 import { registerExchangeFilter } from './market/exchange-filter';
 import { currentPage, isFirstOpen, pageStorageKey, registerPages, retireOldScripts, setUpFirstOpen } from './pages/pages';
 import { THEME_IDS, registerThemeActions, registerThemes, themeMode } from './app/theme';
-import { registerAlerts } from './alerts/alerts';
+import { listenIndicatorAlerts, registerAlerts } from './alerts/alerts';
 import { registerIndicatorPicker } from './indicators/picker';
 import { registerEditor } from './pine/editor';
 import { registerLibraryPanel } from './pine/library-panel';
@@ -92,6 +92,7 @@ const ws = new VelaWorkspace('#app', {
         fx: () => new MacroProvider('fx'),
         fx_idc: () => new MacroProvider('fx_idc'),
         mining: () => new MacroProvider('mining'),
+        stable: () => new MacroProvider('stable'),
         // Open interest, funding, long/short, taker delta and liquidations of Binance and
         // Hyperliquid: published history plus live figures (src/market/derivatives.ts).
         deriv: () => new DerivProvider(),
@@ -130,3 +131,4 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
 
 (window as unknown as { __ws: VelaWorkspace }).__ws = ws;
 setLiquidityChart(() => ws.chart);
+listenIndicatorAlerts(ws.chart as unknown as Parameters<typeof listenIndicatorAlerts>[0]);

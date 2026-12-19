@@ -125,6 +125,21 @@ Con ellas se arman los indicadores de la fase 1 (costo de producción, ingresos 
 Hash Ribbons…). Por ejemplo, ingreso diario de la red en USD ≈
 `MINING:REWARD * 144 * precio de BTC` (144 bloques por día en promedio).
 
+## Stablecoins
+
+Prefijo `STABLE:`, datos diarios de la API pública de stablecoins de DefiLlama (sin clave). Los
+publica la misma tarea programada, como `data/chain-<CÓDIGO>.json`.
+
+| Símbolo | Qué es | Unidad |
+| --- | --- | --- |
+| `STABLE:TOTAL` | Oferta total de stablecoins: todas, de cualquier moneda, pasadas a dólares (`/stablecoincharts/all`) | USD |
+| `STABLE:USDT` | Oferta de USDT (Tether) | USD |
+| `STABLE:USDC` | Oferta de USDC (Circle) | USD |
+
+Para USDT y USDC se pide el gráfico de esa moneda (`/stablecoincharts/all?stablecoin=1` y `=2`); si
+falla, se usa su página (`/stablecoin/1`), que trae la misma serie. Se combinan como los demás
+datos macro, por ejemplo `ECONOMICS:USM2 + STABLE:TOTAL`.
+
 ## Verificación
 
 - **Prueba 39** (`tests/app.spec.ts`): un script de M2 global con las 21 economías (como el de

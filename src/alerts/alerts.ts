@@ -177,7 +177,6 @@ export function registerAlerts(): void {
         mount(ctx, body) {
             toastFn = (m, k) => ctx.toast(m, k);
             body.classList.add('oc-panel');
-            let offIndicatorAlerts: (() => void) | null = null;
 
             const symInput = h('input.oc-input', { type: 'text', 'aria-label': 'Símbolo', 'data-testid': 'alert-symbol' });
             const condSel = h('select.oc-select', { 'aria-label': 'Condición', 'data-testid': 'alert-condition' });
@@ -262,11 +261,7 @@ export function registerAlerts(): void {
             paint();
             return {
                 onChart(chart) {
-                    offIndicatorAlerts?.();
-                    offIndicatorAlerts = chart.on('alert', (al) => {
-                        if (!load<boolean>('notifyIndicatorAlerts', true)) return;
-                        notify(`${al.indicator ?? 'Indicador'}: ${al.title ?? 'alerta'}`, al.message);
-                    });
+                    listenIndicatorAlerts(chart);
                     fill();
                 },
                 onOpen() {
@@ -275,10 +270,26 @@ export function registerAlerts(): void {
                 },
                 destroy() {
                     off();
-                    offIndicatorAlerts?.();
                 },
             };
         },
+    });
+}
+
+// Indicator alerts (alertcondition / alert) go to the notifications from the start, not only
+// once the alerts panel has been opened: the «Tablero» page relies on them.
+interface AlertSource {
+    on(event: 'alert', handler: (al: { indicator?: string; title?: string; message: string }) => void): () => void;
+}
+let alertChart: AlertSource | null = null;
+let offIndicatorAlerts: (() => void) | null = null;
+export function listenIndicatorAlerts(chart: AlertSource): void {
+    if (chart === alertChart) return;
+    offIndicatorAlerts?.();
+    alertChart = chart;
+    offIndicatorAlerts = chart.on('alert', (al) => {
+        if (!load<boolean>('notifyIndicatorAlerts', true)) return;
+        notify(`${al.indicator ?? 'Indicador'}: ${al.title ?? 'alerta'}`, al.message);
     });
 }
 

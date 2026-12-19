@@ -80,6 +80,10 @@ ningún servidor propio.
   perpetuo y spot, y CVD de spot y de perpetuos. Largos/cortos y liquidaciones en vivo están en
   «Mis indicadores». Historia desde 2019–2021 con los archivos públicos de Binance; detalle en
   [docs/DERIVADOS.md](docs/DERIVADOS.md).
+- **Página «Tablero»**: la lectura del día en un cuadro (costo de producción, etapa del ciclo,
+  Hash Ribbons, funding, interés abierto, stablecoins y liquidez global) sobre el mapa de
+  liquidaciones en diario, con paneles de stablecoins y de liquidez global (M2 de 21 economías +
+  stablecoins). Avisa con alertas mientras la app está abierta. Detalle en [docs/TABLERO.md](docs/TABLERO.md).
 - **Página «Liquidez»**: mapa de calor de liquidaciones detrás del precio. El estimado se calcula
   en el navegador con el interés abierto de Binance y el apalancamiento típico; el real
   (Hyperliquid) suma la liquidación de las posiciones abiertas de sus cuentas más grandes, con
