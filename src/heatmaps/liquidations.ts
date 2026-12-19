@@ -273,6 +273,58 @@ function start(ctx: HeatmapSourceContext) {
     let oi: [number, number][] = [];
     let warned = false;
     let roomMade = false;
+    let lastState: MapState | null = null;
+    let viewRange: { from: number; to: number } | null = null;
+
+    // The color scale follows what is on screen: its bounds are read from the cells in view
+    // (the candles shown and the prices around them), not from the whole history. Otherwise,
+    // on short candles, the few hours shown all sat at the top of the scale.
+    const rescale = (): void => {
+        const state = lastState;
+        const bars = ctx.bars();
+        if (!state || bars.length < 2) return;
+        const lastBar = bars.at(-1)!;
+        const range = viewRange ?? { from: bars[Math.max(0, bars.length - 150)]!.time, to: lastBar.time + grid.approx };
+        let lo = Infinity;
+        let hi = -Infinity;
+        for (let i = bars.length - 1; i >= 0; i--) {
+            const b = bars[i]!;
+            if (b.time > range.to) continue;
+            if (b.time < range.from) break;
+            if (b.low < lo) lo = b.low;
+            if (b.high > hi) hi = b.high;
+        }
+        if (!Number.isFinite(lo)) {
+            lo = lastBar.low;
+            hi = lastBar.high;
+        }
+        const pad = Math.max((hi - lo) * 0.5, lastBar.close * 0.01);
+        const pLo = lo - pad;
+        const pHi = hi + pad;
+        const values: number[] = [];
+        const cols = state.columns;
+        for (let c = cols.length - 1; c >= 0; c--) {
+            const col = cols[c]!;
+            const isLast = c === cols.length - 1; // drawn on to the right edge
+            if (col.time > range.to && !isLast) continue;
+            if ((col.end ?? col.time) < range.from) break;
+            const v = col.values as Float32Array;
+            const from = col.from as number;
+            const k0 = Math.max(0, Math.floor((pLo - from) / state.step));
+            const k1 = Math.min(v.length - 1, Math.ceil((pHi - from) / state.step));
+            for (let k = k0; k <= k1; k++) {
+                const x = v[k]!;
+                if (x > 0) values.push(x);
+            }
+        }
+        if (values.length < 20) return;
+        values.sort((a, b) => a - b);
+        const hidden = Math.min(0.9, Math.max(0, Number(inputs.hide ?? 30) / 100));
+        const at = (q: number): number => values[Math.min(values.length - 1, Math.max(0, Math.floor(q * (values.length - 1))))]!;
+        const min = at(hidden);
+        const max = Math.max(at(0.995), min * 1.0001);
+        ctx.setView({ scale: { min, max } });
+    };
 
     const draw = (): void => {
         if (stopped) return;
@@ -289,6 +341,8 @@ function start(ctx: HeatmapSourceContext) {
         }
         ctx.grid.setRows({ step: state.step });
         ctx.grid.set(state.columns);
+        lastState = state;
+        rescale();
         const price = bars.at(-1)!.close;
         setLiqProfile(ctx.id, inputs.profile === false ? null : { row0: state.row0, step: state.step, longs: state.longs, shorts: state.shorts, price, lastTime: bars.at(-1)!.time, window: WINDOW });
         if (!roomMade && inputs.profile !== false) {
@@ -332,6 +386,10 @@ function start(ctx: HeatmapSourceContext) {
             const t = bars.at(-1)?.time ?? 0;
             // A new candle, older history, or at most every 15 s on live ticks.
             if (t !== lastBarTime || Date.now() - lastRun > 15_000) draw();
+        },
+        onViewport(range: { from: number; to: number }) {
+            viewRange = range;
+            rescale();
         },
         onInputs(next: Readonly<Record<string, InputValue>>) {
             inputs = next;

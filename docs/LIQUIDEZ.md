@@ -29,6 +29,13 @@ Ajustes: pesos de apalancamiento, ver largos y cortos por separado, vida media, 
 (Clásica, Fuego, Largos y cortos), estilo (Suave, Bloques, Elipses), ocultar lo más débil, perfil a
 la derecha y las dos líneas del mayor cúmulo arriba y abajo.
 
+## Escala de colores
+
+La escala se ajusta a lo que está en pantalla: sus límites salen de las celdas de las velas
+visibles y de los precios alrededor, no de todo el historial. Así el contraste se mantiene en
+1 o 5 minutos, donde antes casi todo quedaba en la parte alta de la escala. Al mover o hacer zoom,
+la escala se recalcula. «Ocultar lo más débil» es el porcentaje de esas celdas visibles que no se pinta.
+
 ## Perfil a la derecha
 
 A la derecha de la última vela se dibuja el perfil del momento: cuánto se liquidaría en cada
