@@ -115,7 +115,7 @@ por día desde el bloque génesis (enero de 2009):
 
 | Símbolo | Qué es | Unidad |
 |---|---|---|
-| `MINING:HASHRATE` | Hashrate medio de la red en el día (`/mining/hashrate/all`) | H/s (hashes por segundo) |
+| `MINING:HASHRATE` | Hashrate medio de la red en el día (`/mining/hashrate/all`) | EH/s (10¹⁸ hashes por segundo) |
 | `MINING:DIFFICULTY` | Dificultad, que cambia en cada ajuste (cada 2016 bloques) | dificultad |
 | `MINING:REWARD` | Recompensa media por bloque: subsidio + comisiones (`/mining/blocks/rewards/all`) | BTC por bloque |
 | `MINING:FEES` | Comisiones medias por bloque (`/mining/blocks/fees/all`) | BTC por bloque |

@@ -144,7 +144,7 @@ const MEMPOOL = 'mempool.space (API pública de minería)';
 
 /** Bitcoin network series: daily values, from the first block. */
 export const CHAIN_SERIES: readonly ChainSeries[] = [
-    { code: 'HASHRATE', name: 'Hashrate de la red Bitcoin', unit: 'H/s', source: MEMPOOL },
+    { code: 'HASHRATE', name: 'Hashrate de la red Bitcoin', unit: 'EH/s (10¹⁸ hashes por segundo)', source: MEMPOOL },
     { code: 'DIFFICULTY', name: 'Dificultad de minado de Bitcoin', unit: 'dificultad', source: MEMPOOL },
     { code: 'REWARD', name: 'Recompensa media por bloque (subsidio + comisiones)', unit: 'BTC por bloque', source: MEMPOOL },
     { code: 'FEES', name: 'Comisiones medias por bloque', unit: 'BTC por bloque', source: MEMPOOL },

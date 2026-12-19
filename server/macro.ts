@@ -495,7 +495,7 @@ async function mempoolBlocks(path: 'rewards' | 'fees', field: 'avgRewards' | 'av
 const CHAIN_FETCHERS: Record<string, () => Promise<Fetched>> = {
     HASHRATE: async () => {
         const { url, hashrate } = await mempoolHashrate();
-        return { url, points: hashrate };
+        return { url, points: hashrate.map(([t, v]) => [t, v / 1e18]) }; // H/s → EH/s
     },
     DIFFICULTY: async () => {
         const { url, difficulty } = await mempoolHashrate();
