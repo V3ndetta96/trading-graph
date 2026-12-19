@@ -63,6 +63,9 @@ const usdText = (v: number): string => Math.round(v).toLocaleString('es-AR');
 const pctText = (v: number): string => `${v >= 0 ? '+' : '−'}${Math.abs(v).toLocaleString('es-AR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`;
 const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 const dayText = (t: number): string => `${new Date(t).getUTCDate()} de ${MONTHS[new Date(t).getUTCMonth()]}`;
+/** «Del 12 al 18 de diciembre», or «Del 29 de diciembre al 4 de enero». */
+const weekText = (a: number, b: number): string =>
+    new Date(a).getUTCMonth() === new Date(b).getUTCMonth() ? `Del ${new Date(a).getUTCDate()} al ${dayText(b)}` : `Del ${dayText(a)} al ${dayText(b)}`;
 
 // ── Screenshots and the Tablero's table ────────────────────────────────────────────────────
 
@@ -204,8 +207,8 @@ async function main(): Promise<void> {
     };
 
     add(
-        { image: 'liquidez-celular.jpg', label: `Resumen del ${dayText(from)} al ${dayText(last[0])}`, caption: `Bitcoin en la semana: ${pctText(change)}. Cierre: ${usdText(close)} USD.`, from: [0, 330, 1082], to: [250, 420, 830] },
-        `Bitcoin esta semana ${up(change, 'subió', 'bajó')} ${pctWords(change)} y cerró cerca de ${priceWords(close)}.`,
+        { image: 'liquidez-celular.jpg', label: weekText(from, last[0]), caption: `Bitcoin en la semana: ${pctText(change)}. Cierre: ${usdText(close)} USD.`, from: [0, 330, 1082], to: [250, 420, 830] },
+        `Bitcoin esta semana ${up(change, 'subió', 'bajó')} ${pctWords(change)} y cerró en ${words(Math.round(close / 100) * 100)} dólares.`,
     );
     if (liq.long && liq.short) {
         const dl = (1 - liq.long[0] / liq.mark) * 100;
@@ -257,7 +260,7 @@ async function main(): Promise<void> {
 
     const title = `Bitcoin ${pctText(change)} en la semana: dónde están las liquidaciones #bitcoin #shorts`;
     const text = [
-        `# Short semanal del ${dayText(from)} al ${dayText(last[0])}`,
+        `# Short semanal: ${weekText(from, last[0]).toLowerCase()}`,
         '',
         `**Título:** ${title}`,
         '',

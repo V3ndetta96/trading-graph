@@ -208,12 +208,12 @@ for (const s of scenes) {
 const audioIn = ['-i', music, ...voiced.flatMap((v) => ['-i', v.file])];
 let audioMap = ['-map', '1:a'];
 if (voiced.length) {
-    const parts = voiced.map((v, k) => `[${k + 2}:a]aresample=44100,aformat=channel_layouts=stereo,adelay=${Math.round(v.at * 1000)}:all=1,volume=1.6[v${k}]`);
+    const parts = voiced.map((v, k) => `[${k + 2}:a]aresample=44100,aformat=channel_layouts=stereo,adelay=${Math.round(v.at * 1000)}:all=1,volume=1.25[v${k}]`);
     const filter = [
         ...parts,
         `${voiced.map((_, k) => `[v${k}]`).join('')}amix=inputs=${voiced.length}:normalize=0[voz]`,
         '[1:a]volume=0.45[bed]',
-        '[bed][voz]amix=inputs=2:normalize=0:duration=first,alimiter=limit=0.95[a]',
+        '[bed][voz]amix=inputs=2:normalize=0:duration=first,alimiter=limit=0.84:level=false[a]',
     ].join(';');
     audioMap = ['-filter_complex', filter, '-map', '[a]'];
 }
