@@ -330,14 +330,15 @@ export function registerLiquidationMaps(): void {
         shortTitle: 'Liquidaciones Hyperliquid',
         placement: 'behind',
         inputs: [
-            { key: 'palette', title: 'Colores', type: 'string', defval: 'Fuego', options: ['Fuego', 'Largos y cortos', 'Clásica'], group: 'Aspecto' },
-            { key: 'mark', title: 'Estilo', type: 'string', defval: 'Bloques', options: ['Bloques', 'Suave', 'Elipses'], group: 'Aspecto' },
+            { key: 'palette', title: 'Colores', type: 'string', defval: 'Clásica', options: ['Clásica', 'Fuego', 'Largos y cortos'], group: 'Aspecto' },
+            { key: 'mark', title: 'Estilo', type: 'string', defval: 'Suave', options: ['Suave', 'Bloques', 'Elipses'], group: 'Aspecto' },
+            { key: 'spread', title: 'Suavizado vertical (% del precio)', type: 'float', defval: 0.4, min: 0, max: 2, step: 0.1, group: 'Aspecto' },
             { key: 'hide', title: 'Ocultar lo más débil (%)', type: 'int', defval: 30, min: 0, max: 90, group: 'Aspecto' },
             { key: 'profile', title: 'Perfil de liquidaciones a la derecha', type: 'bool', defval: true, group: 'Aspecto' },
             { key: 'lines', title: 'Líneas en el mayor cúmulo arriba y abajo', type: 'bool', defval: true, group: 'Aspecto' },
         ],
         grid: { bucket: 'sum', aggregate: 'max', maxColumns: 1000 },
-        view: (inputs) => viewOf(inputs, 'Liquidaciones reales', 'Fuego'),
+        view: (inputs) => viewOf(inputs, 'Liquidaciones reales'),
         source: startReal,
     });
 }
@@ -365,12 +366,27 @@ function startReal(ctx: HeatmapSourceContext) {
             return;
         }
         const price = bars.at(-1)!.close;
-        ctx.grid.setRows({ step: niceStep(price) });
+        const step = niceStep(price);
+        ctx.grid.setRows({ step });
+        const spread = Number(inputs.spread ?? 0.4) / 100;
         ctx.grid.set(
             snaps.map((s, i) => {
                 // Only levels near the price: far ones (low leverage) would stretch the price scale.
                 const levels = [...s.long, ...s.short].filter(([lp]) => lp > price * (1 - REAL_WINDOW) && lp < price * (1 + REAL_WINDOW));
-                return { time: s.t, ...(i + 1 < snaps.length ? { end: snaps[i + 1]!.t } : {}), prices: levels.map((l) => l[0]), sizes: levels.map((l) => l[1]) };
+                // The accounts read are a sample, so their levels leave gaps; each one is spread over
+                // the nearby rows (a bell of ±«spread» of the price) so the map reads as continuous.
+                const rows = new Map<number, number>();
+                const sigma = Math.max(step, price * spread) / 2;
+                const reach = Math.ceil((2 * sigma) / step);
+                for (const [lp, v] of levels) {
+                    const k0 = Math.round(lp / step);
+                    let total = 0;
+                    const w: number[] = [];
+                    for (let d = -reach; d <= reach; d++) total += w[d + reach] = Math.exp(-((d * step) ** 2) / (2 * sigma * sigma));
+                    for (let d = -reach; d <= reach; d++) rows.set(k0 + d, (rows.get(k0 + d) ?? 0) + (v * w[d + reach]!) / total);
+                }
+                const keys = [...rows.keys()];
+                return { time: s.t, ...(i + 1 < snaps.length ? { end: snaps[i + 1]!.t } : {}), prices: keys.map((k) => k * step), sizes: keys.map((k) => rows.get(k)!) };
             }),
         );
         const last = snaps.at(-1)!;
@@ -384,8 +400,8 @@ function startReal(ctx: HeatmapSourceContext) {
                 inputs.lines === false
                     ? []
                     : [
-                          ...(up ? [{ id: 'hl-up', paneId: '', price: up[0], color: '#ffb300', lineStyle: 'dashed' as const, width: 1, title: `Cortos ${usd.format(up[1])}` }] : []),
-                          ...(down ? [{ id: 'hl-down', paneId: '', price: down[0], color: '#f06292', lineStyle: 'dashed' as const, width: 1, title: `Largos ${usd.format(down[1])}` }] : []),
+                          ...(up ? [{ id: 'hl-up', paneId: '', price: up[0], color: '#46d9b0', lineStyle: 'dashed' as const, width: 1, title: `Cortos ${usd.format(up[1])}` }] : []),
+                          ...(down ? [{ id: 'hl-down', paneId: '', price: down[0], color: '#ff7043', lineStyle: 'dashed' as const, width: 1, title: `Largos ${usd.format(down[1])}` }] : []),
                       ],
         });
         ctx.setStatus('idle');
