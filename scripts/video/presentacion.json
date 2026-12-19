@@ -1,0 +1,29 @@
+{
+  "scenes": [
+    { "image": "liquidez-celular.jpg", "seconds": 3.6, "label": "Trading Graph",
+      "caption": "¿Dónde se van a liquidar los apalancados?",
+      "from": [250, 260, 830], "to": [520, 380, 560] },
+    { "image": "liquidez-celular.jpg", "seconds": 6.2, "label": "Mapa de liquidaciones",
+      "caption": "Lo brillante es plata a punto de liquidarse. El precio suele ir a buscarla.",
+      "from": [0, 330, 1082], "to": [0, 820, 1082], "box": [380, 1570, 540, 70], "boxAt": 3.6 },
+    { "image": "liquidez-hyperliquid-celular.jpg", "seconds": 5.6, "label": "Hyperliquid",
+      "caption": "Y estas son posiciones reales de las ballenas de Hyperliquid.",
+      "from": [0, 800, 1082], "to": [250, 1250, 832], "box": [390, 1772, 525, 62], "boxAt": 3.4 },
+    { "image": "ciclo-minero-celular.jpg", "seconds": 5.8, "label": "Ciclo minero",
+      "caption": "¿BTC caro o barato? Comparalo con lo que cuesta minarlo.",
+      "from": [0, 130, 1082], "to": [430, 330, 650], "box": [790, 515, 125, 290], "boxAt": 3.4 },
+    { "image": "derivados-celular.jpg", "seconds": 5.8, "label": "Derivados",
+      "caption": "Funding, interés abierto y quién empuja el precio.",
+      "from": [0, 150, 1082], "to": [0, 840, 1082] },
+    { "image": "tablero-celular.jpg", "seconds": 5.4, "label": "Tablero",
+      "caption": "Y todo junto en un cuadro, con alertas.",
+      "from": [0, 560, 1082], "to": [0, 700, 880] }
+  ],
+  "end": {
+    "scene": { "image": "liquidez-celular.jpg", "seconds": 5.6, "label": "", "caption": "", "from": [0, 300, 1082], "to": [0, 420, 1000] },
+    "title": "Trading Graph",
+    "line1": "Gratis, sin cuenta",
+    "line2": "y en tu celular.",
+    "url": "v3ndetta96.github.io/trading-graph"
+  }
+}
