@@ -81,6 +81,7 @@ const ws = new VelaWorkspace('#app', {
         economics: () => new MacroProvider('economics'),
         fx: () => new MacroProvider('fx'),
         fx_idc: () => new MacroProvider('fx_idc'),
+        mining: () => new MacroProvider('mining'),
     },
     // Both modes use the official, unmodified PineWorkerEngine; its worker is started inside
     // a sandboxed iframe (src/pine/sandbox.ts). One unit per language, so stopping a stuck

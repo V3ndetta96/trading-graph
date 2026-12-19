@@ -151,7 +151,7 @@ export function dataWarning(source: string): string | null {
     if (operations.length) {
         parts.push(
             `Las operaciones entre símbolos de exchanges (${operations.slice(0, 3).join(', ')}) no están disponibles: ` +
-                `solo se pueden combinar datos macro (ECONOMICS:, FX:, FX_IDC:), como en ECONOMICS:EUM2*FX:EURUSD.`,
+                `solo se pueden combinar datos macro (ECONOMICS:, FX:, FX_IDC:, MINING:), como en ECONOMICS:EUM2*FX:EURUSD.`,
         );
     }
     return parts.join(' ');

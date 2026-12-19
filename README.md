@@ -4,7 +4,7 @@ Plataforma de gráficos personal y gratuita, para uso propio. Basada en el proye
 [Outliners Charts](https://github.com/outlinersclub-cpu/outliners-charts) (AGPL-3.0), con nombre,
 logo y paleta propios, tema oscuro y sin marca de agua de fondo en los gráficos.
 Corre en tu computadora y también como app en el celular (sin cuentas ni claves de API), con datos
-públicos de mercado en tiempo real y, en la versión de PC, datos macro oficiales.
+públicos de mercado en tiempo real, datos macro oficiales y datos de minería de Bitcoin.
 
 Está construida sobre proyectos de código abierto: **[Vela](https://velacharts.dev)** (motor de
 gráficos de LuxAlgo), **[PineTS](https://github.com/LuxAlgo/PineTS)** (ejecución de Pine Script en
@@ -38,12 +38,16 @@ La versión web está en **<https://v3ndetta96.github.io/trading-graph/>**. En A
 Chrome → menú ⋮ → **Instalar app** (o «Agregar a pantalla principal»). Queda con su ícono y a
 pantalla completa. En el celular la interfaz pasa sola al modo compacto: barra inferior, menú
 «Más» con la lista de seguimiento, alertas, «Mis indicadores» y el probador de estrategias, y un
-editor Pine de texto simple. Diferencias con la versión de PC: no tiene los datos macro (M2 y
-tipos de cambio), porque los descarga el servidor local, y lo que guardes queda en el celular
-(usa **Copia de seguridad** para pasarlo entre equipos).
+editor Pine de texto simple. Los datos macro y de minería se leen de archivos que se publican con
+la app una vez al día (en la PC los descarga el servidor local en el momento). Lo que guardes queda
+en el celular (usa **Copia de seguridad** para pasarlo entre equipos).
 
-Para publicar una versión nueva: `npm run build:pages` y subir la carpeta `dist/` a la rama
-`gh-pages` del repositorio.
+La publicación es automática (`.github/workflows/publicar.yml`, GitHub Actions): cada vez que se
+suben cambios a `main` y todos los días a las 07:23 (hora de Argentina) se compila la app, se
+descargan los datos del día (`scripts/build-data.ts`) y se publica todo en la rama `gh-pages`. Si
+una fuente falla ese día, se mantiene la copia del día anterior. También se puede lanzar a mano
+desde la pestaña **Actions** del repositorio → «Publicar app y datos» → **Run workflow**. No usa
+ningún servidor propio.
 
 ## Qué incluye
 
@@ -64,6 +68,10 @@ Para publicar una versión nueva: `npm run build:pages` y subir la carpeta `dist
   MigueFinance) corren sin cambios. Los datos vienen de bancos centrales, el FMI y la OCDE, los
   descarga el servidor local y quedan guardados; detalle y aproximaciones en
   [docs/DATOS-MACRO.md](docs/DATOS-MACRO.md).
+- **Minería de Bitcoin**: hashrate, dificultad, recompensa, comisiones y subsidio por bloque
+  (`MINING:HASHRATE`, `MINING:DIFFICULTY`, `MINING:REWARD`, `MINING:FEES`, `MINING:SUBSIDY`), diarios
+  desde el primer bloque, de la API pública de mempool.space. Sirven como símbolo del gráfico y en
+  `request.security`.
 - **Herramientas de dibujo** de Vela: líneas, Fibonacci, patrones, mediciones, formas, texto,
   íconos, posiciones largas/cortas; imán, bloqueo, duplicar, deshacer/rehacer, ocultar, borrar todo.
 - **Indicadores**: los 108 nativos de Vela con buscador por nombre, siglas (RSI, MACD, VWAP…) y

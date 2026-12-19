@@ -11,5 +11,5 @@
     "allowImportingTsExtensions": true,
     "types": ["node"]
   },
-  "include": ["vite.config.ts", "playwright.config.ts", "tests", "server"]
+  "include": ["vite.config.ts", "playwright.config.ts", "tests", "server", "scripts"]
 }

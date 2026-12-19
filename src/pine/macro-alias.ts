@@ -10,16 +10,16 @@
 // full expression. Neither PineTS nor vela-pinets is modified: this only rewrites messages.
 
 /** A whole macro symbol or operation as written in a script, e.g. `ECONOMICS:EUM2*FX:EURUSD`. */
-const MACRO_TEXT = /^(?:ECONOMICS|FX|FX_IDC):[A-Za-z0-9_:.*/+\-() ]+$/i;
+const MACRO_TEXT = /^(?:ECONOMICS|FX|FX_IDC|MINING):[A-Za-z0-9_:.*/+\-() ]+$/i;
 /** The same, in its worker form. */
-const ALIASED = /^(?:ECONOMICS|FX|FX_IDC)~[A-Za-z0-9_~.*/+\-() ]+$/i;
+const ALIASED = /^(?:ECONOMICS|FX|FX_IDC|MINING)~[A-Za-z0-9_~.*/+\-() ]+$/i;
 
 const toWorker = (text: string): string => (MACRO_TEXT.test(text) ? text.replace(/:/g, '~') : text);
 const fromWorker = (text: string): string => (ALIASED.test(text) ? text.replace(/~/g, ':') : text);
 
 /** The script with every macro symbol string literal in its worker form (comments untouched). */
 export function aliasMacroLiterals(source: string): string {
-    if (!/(?:ECONOMICS|FX|FX_IDC):/i.test(source)) return source;
+    if (!/(?:ECONOMICS|FX|FX_IDC|MINING):/i.test(source)) return source;
     let out = '';
     let i = 0;
     while (i < source.length) {

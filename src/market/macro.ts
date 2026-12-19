@@ -1,18 +1,21 @@
 // Chart data for macro-economic symbols, as TradingView writes them:
 //   ECONOMICS:USM2                    M2 money supply of an economy, in its own currency
 //   FX:EURUSD, FX_IDC:CADUSD          daily exchange rate (US dollars per euro, per Canadian dollar…)
+//   MINING:HASHRATE, MINING:REWARD…   Bitcoin network data (hashrate, difficulty, rewards), daily
 //   ECONOMICS:EUM2*FX:EURUSD          any operation between them: + - * / and parentheses
-// The values come from official sources through the local server (server/macro.ts); this
+// The values come from official sources through the local server (server/macro.ts) on the PC,
+// and from the files the daily job publishes with the site (scripts/build-data.ts) on the
+// phone and the web version; this
 // provider turns them into bars on the requested timeframe's grid. A monthly or daily value
 // holds until the next one is published (no gaps, like TradingView's `gaps_off`), and
 // open = high = low = close, since there is one value per period.
 import type { BarRange, DataProvider, OHLCV, ProviderInfo, SymbolDescriptor, SymbolInfo } from '@luxalgo/vela';
 import { workspace } from '../app/app';
-import { FX_CURRENCIES, M2_BY_CODE, M2_SERIES, MACRO_PREFIXES, parseFxPair } from './macro-catalog';
+import { CHAIN_BY_CODE, CHAIN_SERIES, FX_CURRENCIES, M2_BY_CODE, M2_SERIES, MACRO_PREFIXES, parseFxPair } from './macro-catalog';
 import { bucketOf } from './three-day';
 
 type Point = [time: number, value: number];
-type Kind = 'm2' | 'fx';
+type Kind = 'm2' | 'fx' | 'chain';
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -62,7 +65,11 @@ function report(kind: 'failed' | 'stale', series: string, reason = ''): void {
     flushTimer ||= window.setTimeout(flushProblems, 1500);
 }
 
-const seriesLabel = (kind: Kind, code: string): string => (kind === 'm2' ? `ECONOMICS:${code}` : `${code}/USD`);
+const seriesLabel = (kind: Kind, code: string): string => (kind === 'm2' ? `ECONOMICS:${code}` : kind === 'chain' ? `MINING:${code}` : `${code}/USD`);
+
+/** Where a series is read: the local server on the PC, the published daily files elsewhere. */
+const seriesUrl = (kind: Kind, code: string): string =>
+    __STATIC_BUILD__ ? `${import.meta.env.BASE_URL}data/${kind}-${code}.json` : `/api/macro/${kind}/${code}`;
 
 function loadSeries(kind: Kind, code: string): Promise<Point[]> {
     const id = `${kind}-${code}`;
@@ -70,11 +77,14 @@ function loadSeries(kind: Kind, code: string): Promise<Point[]> {
     if (hit && Date.now() < hit.until) return hit.promise;
     const entry = { until: Date.now() + CLIENT_TTL, promise: Promise.resolve<Point[]>([]) };
     entry.promise = (async () => {
-        if (__STATIC_BUILD__) throw new Error('los datos macro solo están en la versión de PC (INICIAR.bat)');
-        const res = await fetch(`/api/macro/${kind}/${code}`);
-        const body = (await res.json().catch(() => ({}))) as { points?: Point[]; stale?: boolean; source?: string; error?: string };
-        if (!res.ok || !Array.isArray(body.points)) throw new Error(body.error ?? `el servidor local respondió ${res.status}`);
-        if (body.stale) report('stale', seriesLabel(kind, code));
+        const res = await fetch(seriesUrl(kind, code), { cache: 'no-cache' });
+        const body = (await res.json().catch(() => ({}))) as { points?: Point[]; stale?: boolean; source?: string; error?: string; updatedAt?: string };
+        if (!res.ok || !Array.isArray(body.points)) {
+            throw new Error(body.error ?? (__STATIC_BUILD__ ? `la serie todavía no está publicada (${res.status})` : `el servidor local respondió ${res.status}`));
+        }
+        // The published files are renewed every day: one older than 3 days means its source kept failing.
+        const old = __STATIC_BUILD__ && Date.now() - (Date.parse(body.updatedAt ?? '') || 0) > 3 * DAY;
+        if (body.stale || old) report('stale', seriesLabel(kind, code));
         return body.points;
     })();
     entry.promise.catch((err: unknown) => {
@@ -101,7 +111,11 @@ function symbolNode(text: string, ownPrefix: string): Node {
     const prefix = (colon < 0 ? ownPrefix : text.slice(0, colon)).toUpperCase();
     const ticker = (colon < 0 ? text : text.slice(colon + 1)).toUpperCase();
     if (!MACRO_PREFIXES.includes(prefix)) {
-        throw new Error(`«${text}» no es un dato macro: en una operación solo se pueden combinar símbolos ECONOMICS:, FX: y FX_IDC:`);
+        throw new Error(`«${text}» no es un dato macro: en una operación solo se pueden combinar símbolos ECONOMICS:, FX:, FX_IDC: y MINING:`);
+    }
+    if (prefix === 'MINING') {
+        if (!CHAIN_BY_CODE.has(ticker)) throw new Error(`MINING:${ticker} no está disponible (hay: ${CHAIN_SERIES.map((s) => s.code).join(', ')})`);
+        return { k: 'series', kind: 'chain', code: ticker };
     }
     if (prefix === 'ECONOMICS') {
         if (!M2_BY_CODE.has(ticker)) throw new Error(`ECONOMICS:${ticker} no está disponible (hay M2 de: ${M2_SERIES.map((s) => s.code).join(', ')})`);
@@ -261,7 +275,7 @@ function sampler(points: readonly Point[]): (end: number) => number {
 
 // ── Provider ────────────────────────────────────────────────────────────────────────────
 
-const DISPLAY: Record<string, string> = { economics: 'Datos macro', fx: 'Divisas', fx_idc: 'Divisas' };
+const DISPLAY: Record<string, string> = { economics: 'Datos macro', fx: 'Divisas', fx_idc: 'Divisas', mining: 'Minería BTC' };
 
 /** Whether a provider name belongs to this module (for the status bar). */
 export const isMacroProvider = (name: string | undefined): boolean => !!name && name in DISPLAY;
@@ -269,7 +283,7 @@ export const isMacroProvider = (name: string | undefined): boolean => !!name && 
 export class MacroProvider implements DataProvider {
     private readonly parsed = new Map<string, Node>();
 
-    constructor(private readonly name: 'economics' | 'fx' | 'fx_idc') {}
+    constructor(private readonly name: 'economics' | 'fx' | 'fx_idc' | 'mining') {}
 
     private expression(ticker: string): Node {
         let node = this.parsed.get(ticker);
@@ -288,6 +302,9 @@ export class MacroProvider implements DataProvider {
         if (this.name === 'economics') {
             return M2_SERIES.map((s) => ({ ticker: s.code, description: `Oferta monetaria M2 · ${s.country} (${s.currency})`, type: 'economic' }));
         }
+        if (this.name === 'mining') {
+            return CHAIN_SERIES.map((s) => ({ ticker: s.code, description: `${s.name} · ${s.unit}`, type: 'economic' }));
+        }
         if (this.name === 'fx') {
             return Object.keys(FX_CURRENCIES)
                 .filter((c) => c !== 'USD' && c !== 'FIM')
@@ -300,7 +317,21 @@ export class MacroProvider implements DataProvider {
         const node = this.expression(ticker);
         const parts = leaves(node);
         const monthly = parts.some((p) => p.kind === 'm2');
-        const single = node.k === 'series' ? M2_BY_CODE.get(node.code) : undefined;
+        const single = node.k === 'series' && node.kind === 'm2' ? M2_BY_CODE.get(node.code) : undefined;
+        const chain = node.k === 'series' && node.kind === 'chain' ? CHAIN_BY_CODE.get(node.code) : undefined;
+        if (parts.every((p) => p.kind === 'chain')) {
+            return {
+                ticker,
+                description: chain ? `${chain.name} · ${chain.unit}` : ticker,
+                type: 'economic',
+                timezone: 'Etc/UTC',
+                session: '24x7',
+                ohlc: false,
+                volume: false,
+                mintick: 0.00000001,
+                timeframes: { finest: '1', default: 'D' },
+            };
+        }
         return {
             ticker,
             description: single ? `Oferta monetaria M2 · ${single.country} (${single.currency})` : ticker,
@@ -320,7 +351,14 @@ export class MacroProvider implements DataProvider {
         const grid = gridOf(timeframe);
         const parts = leaves(node);
         const slow = window.setTimeout(
-            () => tell('first-download', 'Descargando datos oficiales de M2 y tipos de cambio. La primera vez puede tardar hasta un minuto; después quedan guardados.', 'info'),
+            () =>
+                tell(
+                    'first-download',
+                    __STATIC_BUILD__
+                        ? 'Cargando datos macro y de minería publicados…'
+                        : 'Descargando datos oficiales (M2, tipos de cambio, minería). La primera vez puede tardar hasta un minuto; después quedan guardados.',
+                    'info',
+                ),
             2500,
         );
         let series: Point[][];

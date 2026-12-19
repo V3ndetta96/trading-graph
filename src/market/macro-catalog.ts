@@ -1,5 +1,5 @@
-// The macro-economic data behind `ECONOMICS:` (money supply M2 by economy) and the currencies
-// behind `FX:` / `FX_IDC:` (daily exchange rates). Shared by the browser (symbol checks, the
+// The macro-economic data behind `ECONOMICS:` (money supply M2 by economy), the currencies
+// behind `FX:` / `FX_IDC:` (daily exchange rates) and the Bitcoin network data behind `MINING:`. Shared by the browser (symbol checks, the
 // data provider) and the local Vite server (server/macro.ts), which downloads every series from
 // an official, free source that needs no API key. Where no such source gives the exact national
 // M2 that TradingView shows, `approx` says what is used instead (shown in the editor console).
@@ -127,8 +127,33 @@ export const FX_CURRENCIES: Readonly<Record<string, string>> = {
     FIM: 'marco finlandés: tasa fija 5,94573 FIM por EUR desde 1999',
 };
 
+// ── Bitcoin mining (prefix MINING:) ────────────────────────────────────────────────────
+
+export interface ChainSeries {
+    /** The code after `MINING:`. */
+    code: string;
+    /** What it is, in Spanish. */
+    name: string;
+    /** Unit of the values, in Spanish. */
+    unit: string;
+    /** Who publishes it, in Spanish. */
+    source: string;
+}
+
+const MEMPOOL = 'mempool.space (API pública de minería)';
+
+/** Bitcoin network series: daily values, from the first block. */
+export const CHAIN_SERIES: readonly ChainSeries[] = [
+    { code: 'HASHRATE', name: 'Hashrate de la red Bitcoin', unit: 'H/s', source: MEMPOOL },
+    { code: 'DIFFICULTY', name: 'Dificultad de minado de Bitcoin', unit: 'dificultad', source: MEMPOOL },
+    { code: 'REWARD', name: 'Recompensa media por bloque (subsidio + comisiones)', unit: 'BTC por bloque', source: MEMPOOL },
+    { code: 'FEES', name: 'Comisiones medias por bloque', unit: 'BTC por bloque', source: MEMPOOL },
+    { code: 'SUBSIDY', name: 'Subsidio por bloque (según halvings)', unit: 'BTC por bloque', source: MEMPOOL },
+];
+export const CHAIN_BY_CODE = new Map(CHAIN_SERIES.map((s) => [s.code, s]));
+
 /** Symbol prefixes this data serves (upper case, as in Pine). */
-export const MACRO_PREFIXES: readonly string[] = ['ECONOMICS', 'FX', 'FX_IDC'];
+export const MACRO_PREFIXES: readonly string[] = ['ECONOMICS', 'FX', 'FX_IDC', 'MINING'];
 
 /** `EURUSD` → `['EUR', 'USD']` when both currencies are covered, else null. */
 export function parseFxPair(ticker: string): [string, string] | null {
@@ -142,5 +167,6 @@ export function macroSymbolSupported(prefix: string, ticker: string): boolean {
     const p = prefix.toUpperCase();
     if (p === 'ECONOMICS') return M2_BY_CODE.has(ticker.trim().toUpperCase());
     if (p === 'FX' || p === 'FX_IDC') return parseFxPair(ticker) !== null;
+    if (p === 'MINING') return CHAIN_BY_CODE.has(ticker.trim().toUpperCase());
     return false;
 }

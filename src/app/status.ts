@@ -13,6 +13,7 @@ const PROVIDER: Record<string, string> = {
     economics: 'Datos macro',
     fx: 'Divisas',
     fx_idc: 'Divisas',
+    mining: 'Minería BTC',
 };
 const STALE_MS = 90_000;
 
@@ -102,7 +103,15 @@ export function registerStatus(): void {
                     text = 'Conectando…';
                 } else if (isMacroProvider(m.provider)) {
                     // Official figures: daily or monthly, never a live tape.
-                    render(el, 'live', `${provider} · Oficial`, `Proveedor: ${provider}\nSímbolo: ${m.symbol ?? '—'}\nDatos oficiales (bancos centrales, FMI, OCDE) descargados por el servidor local, sin claves.\nSe actualizan cada 6 a 12 horas.`);
+                    render(
+                        el,
+                        'live',
+                        `${provider} · Oficial`,
+                        `Proveedor: ${provider}\nSímbolo: ${m.symbol ?? '—'}\n` +
+                            (__STATIC_BUILD__
+                                ? 'Datos oficiales (bancos centrales, FMI, OCDE, mempool.space) publicados con la app una vez al día.'
+                                : 'Datos oficiales (bancos centrales, FMI, OCDE, mempool.space) descargados por el servidor local, sin claves.\nSe actualizan cada 6 a 12 horas.'),
+                    );
                     return;
                 } else if (lastBar && Date.now() - lastBar > STALE_MS) {
                     level = 'delayed';

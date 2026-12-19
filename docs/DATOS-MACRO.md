@@ -1,4 +1,4 @@
-# Datos macro: M2 por economía y tipos de cambio
+# Datos macro: M2 por economía, tipos de cambio y minería de Bitcoin
 
 Trading Graph sirve los símbolos macro que usan los indicadores de **M2 global** de TradingView,
 con los mismos nombres, para que esos scripts funcionen sin cambios:
@@ -7,6 +7,7 @@ con los mismos nombres, para que esos scripts funcionen sin cambios:
 |---|---|---|
 | `ECONOMICS:XXM2` | Oferta monetaria M2 de una economía, en su moneda | `ECONOMICS:USM2`, `ECONOMICS:CNM2` |
 | `FX:XXXYYY`, `FX_IDC:XXXYYY` | Tipo de cambio diario: cuántos YYY vale un XXX | `FX:EURUSD`, `FX_IDC:CADUSD`, `FX_IDC:USDJPY` |
+| `MINING:XXX` | Red Bitcoin, diario (no existe en TradingView) | `MINING:HASHRATE`, `MINING:REWARD` |
 | Operaciones | `+ - * /`, paréntesis y números entre esos símbolos | `ECONOMICS:EUM2*FX:EURUSD`, `ECONOMICS:FIM2/FX_IDC:USDFIM` |
 
 Funcionan en `request.security` (Pine y modo JavaScript) y también como símbolo del gráfico (por
@@ -18,10 +19,16 @@ serie no se puede descargar y no hay copia guardada, queda vacía (`na`) y la ap
 
 ## Cómo funciona
 
-- El servidor local que arranca `INICIAR.bat` (`npm run dev`, también `npm run preview`) descarga
-  cada serie de su fuente (`server/macro.ts`) y la publica en `/api/macro/m2/<CÓDIGO>` y
-  `/api/macro/fx/<MONEDA>`. Así el navegador no depende de que cada banco central permita pedidos
-  desde otra página (CORS).
+- En la PC, el servidor local que arranca `INICIAR.bat` (`npm run dev`, también `npm run preview`)
+  descarga cada serie de su fuente (`server/macro.ts`) y la publica en `/api/macro/m2/<CÓDIGO>`,
+  `/api/macro/fx/<MONEDA>` y `/api/macro/chain/<CÓDIGO>`. Así el navegador no depende de que cada
+  banco central permita pedidos desde otra página (CORS).
+- En el celular y la versión web no hay servidor local: una tarea diaria de GitHub Actions
+  (`.github/workflows/publicar.yml`, `scripts/build-data.ts`) descarga las mismas series con el
+  mismo código y las publica junto con la app como `data/<tipo>-<código>.json`, con un índice en
+  `data/index.json` (qué se actualizó, qué quedó con la copia anterior y qué falló). Si una fuente
+  no responde ese día se conserva el archivo del día anterior; si un archivo tiene más de 3 días,
+  la app avisa que no está actualizado.
 - Las series se guardan en `node_modules/.cache/outliners-macro/` y se renuevan cada 12 horas (M2)
   o 6 horas (divisas). Una copia de hasta 3 días se muestra al instante mientras se descarga la
   nueva. Si una fuente no responde, se sigue usando la última copia y la app lo avisa. Borrar esa
@@ -100,6 +107,23 @@ Se publican como «dólares por una unidad» de cada moneda y cualquier par se c
 | COP | Superintendencia Financiera de Colombia, TRM en [datos.gov.co](https://www.datos.gov.co/resource/32sa-8pi3.json) | Diaria |
 | AED | Paridad fija del Banco Central de los EAU: 3,6725 AED por USD (desde 1997) | Constante |
 | FIM | Marco finlandés: 5,94573 FIM por EUR, tasa fija desde 1999 (`FX_IDC:USDFIM` = 5,94573 / EURUSD) | La del euro |
+
+## Minería de Bitcoin
+
+De la API pública de [mempool.space](https://mempool.space/docs/api/rest) (sin claves), un valor
+por día desde el bloque génesis (enero de 2009):
+
+| Símbolo | Qué es | Unidad |
+|---|---|---|
+| `MINING:HASHRATE` | Hashrate medio de la red en el día (`/mining/hashrate/all`) | H/s (hashes por segundo) |
+| `MINING:DIFFICULTY` | Dificultad, que cambia en cada ajuste (cada 2016 bloques) | dificultad |
+| `MINING:REWARD` | Recompensa media por bloque: subsidio + comisiones (`/mining/blocks/rewards/all`) | BTC por bloque |
+| `MINING:FEES` | Comisiones medias por bloque (`/mining/blocks/fees/all`) | BTC por bloque |
+| `MINING:SUBSIDY` | Subsidio por bloque según la altura: 50 BTC, la mitad cada 210 000 bloques | BTC por bloque |
+
+Con ellas se arman los indicadores de la fase 1 (costo de producción, ingresos de los mineros,
+Hash Ribbons…). Por ejemplo, ingreso diario de la red en USD ≈
+`MINING:REWARD * 144 * precio de BTC` (144 bloques por día en promedio).
 
 ## Verificación
 

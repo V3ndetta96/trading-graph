@@ -3,6 +3,7 @@
 // Runs inside the Vite server that INICIAR.bat starts (dev and preview): the browser asks
 //   GET /api/macro/m2/<CODE>   → that economy's M2 in its own currency (src/market/macro-catalog.ts)
 //   GET /api/macro/fx/<CUR>    → US dollars per one unit of <CUR>, daily
+//   GET /api/macro/chain/<CODE> → a Bitcoin network series (hashrate, difficulty, rewards), daily
 // and gets `{ points: [[periodStartEpochMs, value], ...], source, url, updatedAt, stale? }`.
 // Every series is downloaded from an official, free source that needs no API key, normalised
 // to base units (no millions/billions) and cached on disk (node_modules/.cache/outliners-macro),
@@ -13,10 +14,11 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
 import type { Plugin } from 'vite';
-import { FX_CURRENCIES, M2_BY_CODE } from '../src/market/macro-catalog.ts';
+import { CHAIN_BY_CODE, FX_CURRENCIES, M2_BY_CODE } from '../src/market/macro-catalog.ts';
 
 type Point = [number, number];
-interface Payload {
+export type SeriesKind = 'm2' | 'fx' | 'chain';
+export interface Payload {
     id: string;
     source: string;
     url: string;
@@ -33,7 +35,7 @@ const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) TradingGraph/1.0 (uso pers
 const START_YEAR = 1999;
 const HOURS = 3_600_000;
 /** A copy younger than this is served as is. */
-const FRESH = { m2: 12 * HOURS, fx: 6 * HOURS } as const;
+const FRESH = { m2: 12 * HOURS, fx: 6 * HOURS, chain: 6 * HOURS } as const;
 /** An older copy younger than this is served at once while a fresh one downloads. */
 const SERVE_WHILE_REFRESHING = 3 * 24 * HOURS;
 /** After a failed download, wait this long before asking the source again. */
@@ -450,6 +452,67 @@ async function fxFetch(cur: string): Promise<Fetched> {
     throw new Error(`Moneda no disponible: ${cur}`);
 }
 
+// ── Bitcoin mining: mempool.space ───────────────────────────────────────────────────────
+
+const MEMPOOL = 'https://mempool.space/api/v1/mining';
+const DAY_MS = 24 * HOURS;
+const dayOf = (seconds: number): number => Math.floor((seconds * 1000) / DAY_MS) * DAY_MS;
+/** Block subsidy in BTC at a height: 50 BTC, halved every 210 000 blocks. */
+const subsidyAt = (height: number): number => 50 / 2 ** Math.floor(height / 210_000);
+
+let hashrateJob: Promise<{ url: string; hashrate: Point[]; difficulty: Point[] }> | null = null;
+/** Hashrate (daily) and difficulty (each adjustment) come in one answer; one download serves both. */
+function mempoolHashrate(): Promise<{ url: string; hashrate: Point[]; difficulty: Point[] }> {
+    hashrateJob ??= (async () => {
+        const url = `${MEMPOOL}/hashrate/all`;
+        const body = JSON.parse(await fetchText(url, 'application/json')) as {
+            hashrates?: Array<{ timestamp: number; avgHashrate: number }>;
+            difficulty?: Array<{ time: number; difficulty: number }>;
+        };
+        const hashrate = clean((body.hashrates ?? []).filter((h) => h.avgHashrate > 0).map((h) => [dayOf(h.timestamp), h.avgHashrate]));
+        const difficulty = clean((body.difficulty ?? []).map((d) => [d.time * 1000, d.difficulty]));
+        return { url, hashrate, difficulty };
+    })();
+    hashrateJob.catch(() => undefined).finally(() => {
+        // Kept for this download only; the next refresh asks again.
+        setTimeout(() => (hashrateJob = null), 60_000).unref();
+    });
+    return hashrateJob;
+}
+
+/** Per-block averages mempool.space groups by period: one value per day (the last group wins). */
+async function mempoolBlocks(path: 'rewards' | 'fees', field: 'avgRewards' | 'avgFees'): Promise<{ url: string; rows: Array<{ t: number; h: number; v: number }> }> {
+    const url = `${MEMPOOL}/blocks/${path}/all`;
+    const body = JSON.parse(await fetchText(url, 'application/json')) as Array<Record<string, number>>;
+    const rows = body
+        .filter((r) => Number.isFinite(r.timestamp) && Number.isFinite(r[field]))
+        .map((r) => ({ t: dayOf(r.timestamp!), h: r.avgHeight ?? 0, v: r[field]! }));
+    return { url, rows };
+}
+
+const CHAIN_FETCHERS: Record<string, () => Promise<Fetched>> = {
+    HASHRATE: async () => {
+        const { url, hashrate } = await mempoolHashrate();
+        return { url, points: hashrate };
+    },
+    DIFFICULTY: async () => {
+        const { url, difficulty } = await mempoolHashrate();
+        return { url, points: difficulty };
+    },
+    REWARD: async () => {
+        const { url, rows } = await mempoolBlocks('rewards', 'avgRewards');
+        return { url, points: clean(rows.map((r) => [r.t, r.v]), 1e-8) }; // satoshis → BTC
+    },
+    FEES: async () => {
+        const { url, rows } = await mempoolBlocks('fees', 'avgFees');
+        return { url, points: clean(rows.map((r) => [r.t, r.v]), 1e-8) };
+    },
+    SUBSIDY: async () => {
+        const { url, rows } = await mempoolBlocks('rewards', 'avgRewards');
+        return { url, points: clean(rows.map((r) => [r.t, subsidyAt(r.h)])) };
+    },
+};
+
 // ── Cache ───────────────────────────────────────────────────────────────────────────────
 
 let cacheDir = join(process.cwd(), 'node_modules', '.cache', 'outliners-macro');
@@ -466,17 +529,24 @@ async function readDisk(id: string): Promise<{ payload: Payload; at: number } | 
     }
 }
 
-const known = (kind: 'm2' | 'fx', code: string): boolean => (kind === 'm2' ? M2_BY_CODE.has(code) : code in FX_CURRENCIES);
+export const known = (kind: SeriesKind, code: string): boolean =>
+    kind === 'm2' ? M2_BY_CODE.has(code) : kind === 'chain' ? CHAIN_BY_CODE.has(code) : code in FX_CURRENCIES;
+
+const sourceOf = (kind: SeriesKind, code: string): string =>
+    kind === 'm2' ? M2_BY_CODE.get(code)!.source : kind === 'chain' ? CHAIN_BY_CODE.get(code)!.source : FX_CURRENCIES[code]!;
+
+const fetcherOf = (kind: SeriesKind, code: string): Promise<Fetched> =>
+    kind === 'm2' ? M2_FETCHERS[code]!() : kind === 'chain' ? CHAIN_FETCHERS[code]!() : fxFetch(code);
 
 /** Download one series again (one download per series at a time) and store it. */
-function refresh(kind: 'm2' | 'fx', code: string): Promise<Payload> {
+function refresh(kind: SeriesKind, code: string): Promise<Payload> {
     const id = `${kind}-${code}`;
     const running = inflight.get(id);
     if (running) return running;
     const job = (async (): Promise<Payload> => {
-        const source = kind === 'm2' ? M2_BY_CODE.get(code)!.source : FX_CURRENCIES[code]!;
+        const source = sourceOf(kind, code);
         try {
-            const { url, points } = await (kind === 'm2' ? M2_FETCHERS[code]!() : fxFetch(code));
+            const { url, points } = await fetcherOf(kind, code);
             if (!points.length) throw new Error('la fuente no devolvió datos');
             const payload: Payload = { id, source, url, updatedAt: new Date().toISOString(), points };
             memory.set(id, { payload, at: Date.now() });
@@ -504,7 +574,7 @@ function refresh(kind: 'm2' | 'fx', code: string): Promise<Payload> {
  * older waits for the download. When the source fails, the last good copy is served with
  * `stale: true`, and the source is not asked again for 10 minutes.
  */
-export async function getSeries(kind: 'm2' | 'fx', code: string): Promise<Payload> {
+export async function getSeries(kind: SeriesKind, code: string): Promise<Payload> {
     if (!known(kind, code)) throw new Error(`Serie desconocida: ${code}`);
     const id = `${kind}-${code}`;
     let saved = memory.get(id);
@@ -528,12 +598,27 @@ export async function getSeries(kind: 'm2' | 'fx', code: string): Promise<Payloa
     }
 }
 
+/**
+ * For the daily data job (scripts/build-data.ts): always asks the source again; when it fails,
+ * the last good copy in `dir` (yesterday's published file) is kept and flagged `stale`.
+ */
+export async function downloadSeries(kind: SeriesKind, code: string, dir: string): Promise<Payload | null> {
+    cacheDir = dir;
+    try {
+        return await refresh(kind, code);
+    } catch (err) {
+        const saved = await readDisk(`${kind}-${code}`);
+        if (saved) return { ...saved.payload, stale: true };
+        throw err;
+    }
+}
+
 // ── Vite plugin ─────────────────────────────────────────────────────────────────────────
 
 function handler(req: IncomingMessage, res: ServerResponse, next: () => void): void {
-    const m = /^\/(m2|fx)\/([A-Za-z0-9]{2,8})(?:[?#].*)?$/.exec(req.url ?? '');
+    const m = /^\/(m2|fx|chain)\/([A-Za-z0-9]{2,12})(?:[?#].*)?$/.exec(req.url ?? '');
     if (!m) return next();
-    const kind = m[1] as 'm2' | 'fx';
+    const kind = m[1] as SeriesKind;
     const code = m[2]!.toUpperCase();
     const send = (status: number, body: unknown): void => {
         res.statusCode = status;
