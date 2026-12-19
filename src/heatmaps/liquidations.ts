@@ -290,7 +290,7 @@ function start(ctx: HeatmapSourceContext) {
         ctx.grid.setRows({ step: state.step });
         ctx.grid.set(state.columns);
         const price = bars.at(-1)!.close;
-        setLiqProfile(ctx.id, inputs.profile === false ? null : { row0: state.row0, step: state.step, longs: state.longs, shorts: state.shorts, price, lastTime: bars.at(-1)!.time });
+        setLiqProfile(ctx.id, inputs.profile === false ? null : { row0: state.row0, step: state.step, longs: state.longs, shorts: state.shorts, price, lastTime: bars.at(-1)!.time, window: WINDOW });
         if (!roomMade && inputs.profile !== false) {
             roomMade = true;
             window.setTimeout(() => makeRoom(bars.at(-1)!.time, grid.approx), 300);
@@ -452,7 +452,7 @@ function startReal(ctx: HeatmapSourceContext) {
                         if (k * step < price) longs[k - r0] = v;
                         else shorts[k - r0] = v;
                     }
-                    setLiqProfile(ctx.id, inputs.profile === false ? null : { row0: r0, step, longs, shorts, price, lastTime: bars.at(-1)!.time });
+                    setLiqProfile(ctx.id, inputs.profile === false ? null : { row0: r0, step, longs, shorts, price, lastTime: bars.at(-1)!.time, window: REAL_WINDOW });
                     if (!roomMade && inputs.profile !== false) {
                         roomMade = true;
                         window.setTimeout(() => makeRoom(bars.at(-1)!.time, gridOf(ctx.timeframe).approx), 300);

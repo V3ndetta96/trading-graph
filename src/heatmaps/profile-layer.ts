@@ -14,6 +14,8 @@ export interface LiqProfile {
     /** The price the two sides are split at, and the time of the newest candle. */
     price: number;
     lastTime: number;
+    /** Only rows within ± this share of the price, the same range the heatmap draws. */
+    window: number;
 }
 
 const LAYER = 'tg.liq-profile';
@@ -46,6 +48,7 @@ function points(a: RendererLayerArgs, p: LiqProfile, side: 'longs' | 'shorts', t
         if (!(v > 0)) continue;
         const price = (p.row0 + k + 0.5) * p.step;
         if (side === 'shorts' ? price <= p.price : price >= p.price) continue;
+        if (Math.abs(price / p.price - 1) > p.window) continue;
         const y = a.coords.priceToY(price, a.scale, a.bounds);
         totals.push([y, v]);
         if (y < top - 2 || y > bottom + 2) continue;
