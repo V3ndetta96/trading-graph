@@ -91,16 +91,49 @@ function urlOf(page: PageSpec): string {
 }
 
 /** Adds the page's indicators on its first open, once the chart has data. */
-export async function setUpFirstOpen(ws: VelaWorkspace, page: PageSpec): Promise<void> {
-    if (!page.initial) return;
-    await ws.chart.ready();
-    if (page.initial.noVolume) for (const h of ws.chart.indicators()) if (h.nativeType === 'volume') h.remove();
-    for (const type of page.initial.native ?? []) ws.context().addNativeIndicator(type);
-    for (const s of page.initial.scripts) {
+// A page's setup can be cut short (the app closed or sent to the background while its scripts
+// load): it is marked as started and as finished, and a setup started but not finished is
+// completed the next time the page opens, adding only what is missing.
+const setupMark = (key: 'pageSetupStarted' | 'pageSetupDone', id: string, on?: boolean): boolean => {
+    const ids = new Set(load<string[]>(key, []));
+    if (on === undefined) return ids.has(id);
+    if (on) ids.add(id);
+    else ids.delete(id);
+    save(key, [...ids]);
+    return on;
+};
+
+async function addMissing(ws: VelaWorkspace, page: PageSpec): Promise<void> {
+    const initial = page.initial!;
+    const natives = new Set(ws.chart.indicators().map((h) => h.nativeType).filter(Boolean));
+    for (const type of initial.native ?? []) if (!natives.has(type)) ws.context().addNativeIndicator(type);
+    const titles = new Set(appScripts(ws.chart).map((h) => parseMeta(h.source!).title));
+    for (const s of initial.scripts) {
+        if (titles.has(parseMeta(s.source).title)) continue;
         const res = await addScript(ws.chart, s.source, { language: 'pine' });
         if (!res.ok) ws.toast(`No se pudo agregar un indicador de la página: ${res.error}`, 'error', 8000);
+        persistSoon(ws.context());
     }
+    setupMark('pageSetupDone', page.id, true);
     persistSoon(ws.context()); // saved now, not only when the app closes
+}
+
+export async function setUpFirstOpen(ws: VelaWorkspace, page: PageSpec): Promise<void> {
+    if (!page.initial) return;
+    setupMark('pageSetupStarted', page.id, true);
+    setupMark('pageSetupDone', page.id, false);
+    await ws.chart.ready();
+    if (page.initial.noVolume) for (const h of ws.chart.indicators()) if (h.nativeType === 'volume') h.remove();
+    await addMissing(ws, page);
+}
+
+/** On a page opened before: finish a setup that was cut short. */
+export async function resumeSetup(ws: VelaWorkspace, page: PageSpec): Promise<void> {
+    if (!page.initial || !setupMark('pageSetupStarted', page.id) || setupMark('pageSetupDone', page.id)) return;
+    await ws.chart.ready();
+    // Saved scripts are restored a moment after the chart is ready.
+    await new Promise((resolve) => setTimeout(resolve, 4000));
+    await addMissing(ws, page);
 }
 
 /** Indicators a page shipped with and no longer has, by title: removed once from a page that

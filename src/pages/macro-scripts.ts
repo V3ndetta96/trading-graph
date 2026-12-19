@@ -28,16 +28,16 @@ plot(ch30, "Variación 30 días (%)", display = display.data_window)
 `;
 
 /** The money supply of the 21 economies of the global M2 indicators (see tests/scripts.ts),
- *  each in US dollars. */
-const GLOBAL_M2 = `m2(sym) => request.security(sym, timeframe.period, close)
-m2Global = m2("ECONOMICS:USM2") + m2("ECONOMICS:EUM2*FX:EURUSD") + m2("ECONOMICS:CNM2*FX_IDC:CNYUSD") +
-     m2("ECONOMICS:JPM2*FX_IDC:JPYUSD") + m2("ECONOMICS:GBM2*FX:GBPUSD") + m2("ECONOMICS:CAM2*FX_IDC:CADUSD") +
-     m2("ECONOMICS:CHM2*FX_IDC:CHFUSD") + m2("ECONOMICS:FIM2/FX_IDC:USDFIM") + m2("ECONOMICS:RUM2*FX_IDC:RUBUSD") +
-     m2("ECONOMICS:NZM2*FX_IDC:NZDUSD") + m2("ECONOMICS:TWM2*FX_IDC:TWDUSD") + m2("ECONOMICS:HKM2*FX_IDC:HKDUSD") +
-     m2("ECONOMICS:INM2*FX_IDC:INRUSD") + m2("ECONOMICS:PHM2*FX_IDC:PHPUSD") + m2("ECONOMICS:SGM2*FX_IDC:SGDUSD") +
-     m2("ECONOMICS:BRM2*FX_IDC:BRLUSD") + m2("ECONOMICS:COM2*FX_IDC:COPUSD") + m2("ECONOMICS:MXM2*FX_IDC:MXNUSD") +
-     m2("ECONOMICS:AEM2*FX_IDC:AEDUSD") + m2("ECONOMICS:TRM2*FX_IDC:TRYUSD") + m2("ECONOMICS:ZAM2*FX_IDC:ZARUSD")
-stables = request.security("STABLE:TOTAL", timeframe.period, close)`;
+ *  each in US dollars, as ONE macro expression: the data provider adds the series itself, so a
+ *  script asks for one series instead of 21 (each request.security costs a full run). */
+const M2_EXPR = [
+    'ECONOMICS:USM2', 'ECONOMICS:EUM2*FX:EURUSD', 'ECONOMICS:CNM2*FX_IDC:CNYUSD', 'ECONOMICS:JPM2*FX_IDC:JPYUSD',
+    'ECONOMICS:GBM2*FX:GBPUSD', 'ECONOMICS:CAM2*FX_IDC:CADUSD', 'ECONOMICS:CHM2*FX_IDC:CHFUSD', 'ECONOMICS:FIM2/FX_IDC:USDFIM',
+    'ECONOMICS:RUM2*FX_IDC:RUBUSD', 'ECONOMICS:NZM2*FX_IDC:NZDUSD', 'ECONOMICS:TWM2*FX_IDC:TWDUSD', 'ECONOMICS:HKM2*FX_IDC:HKDUSD',
+    'ECONOMICS:INM2*FX_IDC:INRUSD', 'ECONOMICS:PHM2*FX_IDC:PHPUSD', 'ECONOMICS:SGM2*FX_IDC:SGDUSD', 'ECONOMICS:BRM2*FX_IDC:BRLUSD',
+    'ECONOMICS:COM2*FX_IDC:COPUSD', 'ECONOMICS:MXM2*FX_IDC:MXNUSD', 'ECONOMICS:AEM2*FX_IDC:AEDUSD', 'ECONOMICS:TRM2*FX_IDC:TRYUSD',
+    'ECONOMICS:ZAM2*FX_IDC:ZARUSD',
+].join(' + ');
 
 export const GLOBAL_LIQUIDITY_SCRIPT = `//@version=6
 indicator("Liquidez global (M2 + stablecoins)", overlay = false)
@@ -52,7 +52,11 @@ colorBy  = input.int(30, "Color según la variación de (días)", minval = 1)
 
 ${BARS_PER_DAY}
 
-${GLOBAL_M2}
+// M2 de EE. UU., zona euro, China, Japón, Reino Unido, Canadá, Suiza, Finlandia, Rusia, Nueva
+// Zelanda, Taiwán, Hong Kong, India, Filipinas, Singapur, Brasil, Colombia, México, Emiratos,
+// Turquía y Sudáfrica, cada uno por su tipo de cambio, sumados en una sola serie.
+m2Global = request.security("${M2_EXPR}", timeframe.period, close)
+stables = request.security("STABLE:TOTAL", timeframe.period, close)
 total = m2Global + nz(stables)
 change = (total / total[barsFor(colorBy)] - 1) * 100
 
@@ -110,8 +114,8 @@ oiCh = (oi / oi[barsFor(7)] - 1) * 100
 // Liquidez
 stables = request.security("STABLE:TOTAL", timeframe.period, close)
 stCh = (stables / stables[barsFor(30)] - 1) * 100
-${GLOBAL_M2.split('\n').slice(0, 8).join('\n')}
-liq = m2Global + nz(stables)
+// M2 de 21 economías en dólares más las stablecoins, en una sola serie (ver Liquidez global).
+liq = request.security("${M2_EXPR} + STABLE:TOTAL", timeframe.period, close)
 liqCh = (liq / liq[barsFor(30)] - 1) * 100
 
 // ── Cuadro ──
