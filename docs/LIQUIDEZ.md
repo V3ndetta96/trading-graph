@@ -16,7 +16,7 @@ Se calcula en el navegador, vela por vela, sin servidor:
 1. Cada aumento del interés abierto de Binance se toma como posiciones nuevas, abiertas al precio
    típico de la vela (máximo + mínimo + cierre, dividido por 3) y repartidas entre las velas según su volumen.
 2. Se reparten entre largos y cortos (60/40 hacia el lado de la vela, o 50/50) y entre
-   apalancamientos de 10×, 25×, 50× y 100× (pesos 30/30/25/15, editables).
+   apalancamientos de 5×, 10×, 25×, 50× y 100× (pesos 10/25/30/20/15, editables).
 3. Cada posición se liquida a `entrada × (1 ∓ 1/apalancamiento ± 0,5 %)` (margen de mantenimiento).
 4. Cuando una vela recorre un nivel, ese nivel se borra (ya se liquidó). Las bajas del interés
    abierto cierran posiciones de todos los niveles por igual, y los niveles viejos se apagan con
@@ -28,6 +28,15 @@ enfoque de los mapas populares (Coinglass, Hyblock y similares).
 Ajustes: pesos de apalancamiento, ver largos y cortos por separado, vida media, colores
 (Clásica, Fuego, Largos y cortos), estilo (Suave, Bloques, Elipses), ocultar lo más débil, perfil a
 la derecha y las dos líneas del mayor cúmulo arriba y abajo.
+
+## Qué tan lejos del precio se dibuja
+
+Cada vela muestra los niveles a ±20 % de su cierre en 1 h o menos, ±30 % en 4 h y ±50 % en
+diario o más. En temporalidades altas el precio recorre mucho, y los niveles que quedan lejos,
+como cortos abiertos mucho más arriba, siguen siendo útiles de ver. El modelo incluye 5× para
+que haya liquidaciones a un 20 % de la entrada; con solo 10× nada quedaba a más de ~9,5 %. Los
+niveles lejanos igual se ven tenues si son viejos: pierden la mitad cada 10 días y bajan cuando
+cae el interés abierto.
 
 ## Escala de colores
 
@@ -65,7 +74,7 @@ programada de GitHub Actions (cada 6 horas) hace esto:
 El título dice qué parte del interés abierto de Hyperliquid cubren esas cuentas. En la prueba
 del 19/12/2026, las 300 cuentas más grandes ya tenían el 13,7 % del interés abierto de BTC, y la
 cobertura crecía unos 4,5 puntos cada 100 cuentas. Las posiciones sin precio de liquidación (con
-margen de sobra) no aparecen. Solo se dibujan niveles a ±30 % del precio, para no estirar la escala.
+margen de sobra) no aparecen. Solo se dibujan niveles a ±30 % del precio (±50 % en diario o más), para no estirar la escala.
 
 **Por qué no en vivo:** la API no da posiciones de muchas cuentas juntas (el pedido por lotes
 devuelve error 500) ni la lista de operaciones de todo el mercado, así que leer miles de cuentas

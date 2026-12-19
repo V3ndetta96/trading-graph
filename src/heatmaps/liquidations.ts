@@ -3,8 +3,8 @@
 //
 // Method (public, the one commercial maps describe; no code or brand of theirs is used):
 // every rise of Binance's open interest is new positions opened at about that candle's price.
-// That money is split between longs and shorts and between typical leverages (10x, 25x, 50x,
-// 100x), and each part waits at its liquidation price: for a long, entry × (1 − 1/leverage +
+// That money is split between longs and shorts and between typical leverages (5x, 10x, 25x,
+// 50x, 100x), and each part waits at its liquidation price: for a long, entry × (1 − 1/leverage +
 // maintenance margin), for a short, entry × (1 + 1/leverage − maintenance margin). A level is
 // erased when the price reaches it (those positions were liquidated); a fall of open interest
 // closes every waiting level in proportion; and old levels fade with a half-life, since
@@ -40,8 +40,13 @@ export const LIQ_REAL = 'tg.liq-hyperliquid';
 const REAL_WINDOW = 0.3;
 
 const MMR = 0.005; // maintenance margin of Binance's first tiers, about 0.4–0.5 %
-const LEVERAGES = [10, 25, 50, 100] as const;
-const WINDOW = 0.2; // rows drawn: ±20 % around each candle's close (10x liquidates at ±9.5 %)
+const LEVERAGES = [5, 10, 25, 50, 100] as const;
+/** Rows drawn around each candle's close: ±20 % on short candles, wider on long ones, where the
+ *  price travels far and the levels left behind are still worth seeing (5x liquidates at ±19.5 %). */
+function windowFor(barMs: number): number {
+    const h = barMs / 3_600_000;
+    return h <= 1 ? 0.2 : h <= 4 ? 0.3 : 0.5;
+}
 
 // ── Look ────────────────────────────────────────────────────────────────────────────────
 
@@ -155,6 +160,7 @@ interface MapState {
     shorts: Float64Array;
     row0: number;
     step: number;
+    window: number;
 }
 
 function simulate(bars: readonly OHLCV[], oi: readonly [number, number][], barMs: number, inputs: Readonly<Record<string, InputValue>>): MapState | null {
@@ -162,6 +168,7 @@ function simulate(bars: readonly OHLCV[], oi: readonly [number, number][], barMs
     if (n < 3 || !oi.length) return null;
     const last = bars[n - 1]!.close;
     const step = stepFor(last, barMs);
+    const WINDOW = windowFor(barMs);
     let lo = Infinity;
     let hi = -Infinity;
     for (const b of bars) {
@@ -244,7 +251,7 @@ function simulate(bars: readonly OHLCV[], oi: readonly [number, number][], barMs
         }
         if (any) columns.push({ time: b.time, end: b.time + barMs, values, from: (row0 + a) * step });
     }
-    return { columns, longs: smoothAll(longs), shorts: smoothAll(shorts), row0, step };
+    return { columns, longs: smoothAll(longs), shorts: smoothAll(shorts), row0, step, window: WINDOW };
 }
 
 /** The strongest waiting level above and below the price, for the two price lines. */
@@ -253,8 +260,8 @@ function strongest(state: MapState, price: number): { up?: [number, number]; dow
     const pr = Math.floor(price / state.step) - state.row0;
     for (let r = 0; r < state.shorts.length; r++) {
         const p = (state.row0 + r + 0.5) * state.step;
-        if (r > pr && state.shorts[r]! > (out.up?.[1] ?? 0) && p < price * (1 + WINDOW)) out.up = [p, state.shorts[r]!];
-        if (r < pr && state.longs[r]! > (out.down?.[1] ?? 0) && p > price * (1 - WINDOW)) out.down = [p, state.longs[r]!];
+        if (r > pr && state.shorts[r]! > (out.up?.[1] ?? 0) && p < price * (1 + state.window)) out.up = [p, state.shorts[r]!];
+        if (r < pr && state.longs[r]! > (out.down?.[1] ?? 0) && p > price * (1 - state.window)) out.down = [p, state.longs[r]!];
     }
     return out;
 }
@@ -344,7 +351,7 @@ function start(ctx: HeatmapSourceContext) {
         lastState = state;
         rescale();
         const price = bars.at(-1)!.close;
-        setLiqProfile(ctx.id, inputs.profile === false ? null : { row0: state.row0, step: state.step, longs: state.longs, shorts: state.shorts, price, lastTime: bars.at(-1)!.time, window: WINDOW });
+        setLiqProfile(ctx.id, inputs.profile === false ? null : { row0: state.row0, step: state.step, longs: state.longs, shorts: state.shorts, price, lastTime: bars.at(-1)!.time, window: state.window });
         if (!roomMade && inputs.profile !== false) {
             roomMade = true;
             window.setTimeout(() => makeRoom(bars.at(-1)!.time, grid.approx), 300);
@@ -418,9 +425,10 @@ export function registerLiquidationMaps(): void {
         shortTitle: 'Liquidaciones estimadas',
         placement: 'behind',
         inputs: [
-            { key: 'w10', title: '10x', type: 'int', defval: 30, min: 0, max: 100, group: 'Apalancamiento (peso de cada nivel, %)', inline: 'lev1' },
+            { key: 'w5', title: '5x', type: 'int', defval: 10, min: 0, max: 100, group: 'Apalancamiento (peso de cada nivel, %)', inline: 'lev1' },
+            { key: 'w10', title: '10x', type: 'int', defval: 25, min: 0, max: 100, group: 'Apalancamiento (peso de cada nivel, %)', inline: 'lev1' },
             { key: 'w25', title: '25x', type: 'int', defval: 30, min: 0, max: 100, group: 'Apalancamiento (peso de cada nivel, %)', inline: 'lev1' },
-            { key: 'w50', title: '50x', type: 'int', defval: 25, min: 0, max: 100, group: 'Apalancamiento (peso de cada nivel, %)', inline: 'lev2' },
+            { key: 'w50', title: '50x', type: 'int', defval: 20, min: 0, max: 100, group: 'Apalancamiento (peso de cada nivel, %)', inline: 'lev2' },
             { key: 'w100', title: '100x', type: 'int', defval: 15, min: 0, max: 100, group: 'Apalancamiento (peso de cada nivel, %)', inline: 'lev2' },
             { key: 'split', title: 'Reparto entre largos y cortos', type: 'string', defval: 'Según la vela', options: ['Según la vela', '50 / 50'], group: 'Modelo', tooltip: 'Según la vela: en una vela alcista el 60 % del interés nuevo se toma como largos; en una bajista, el 40 %.' },
             { key: 'halfLife', title: 'Vida media de un nivel (días)', type: 'float', defval: 10, min: 0.5, max: 120, step: 0.5, group: 'Modelo', tooltip: 'Las posiciones también se cierran sin aparecer en el total: cada nivel pierde la mitad de su peso en este tiempo.' },
@@ -479,12 +487,13 @@ function startReal(ctx: HeatmapSourceContext) {
         }
         const price = bars.at(-1)!.close;
         const step = stepFor(price, gridOf(ctx.timeframe).approx);
+        const realWindow = Math.max(REAL_WINDOW, windowFor(gridOf(ctx.timeframe).approx));
         ctx.grid.setRows({ step });
         const spread = Number(inputs.spread ?? 0.4) / 100;
         ctx.grid.set(
             snaps.map((s, i) => {
                 // Only levels near the price: far ones (low leverage) would stretch the price scale.
-                const levels = [...s.long, ...s.short].filter(([lp]) => lp > price * (1 - REAL_WINDOW) && lp < price * (1 + REAL_WINDOW));
+                const levels = [...s.long, ...s.short].filter(([lp]) => lp > price * (1 - realWindow) && lp < price * (1 + realWindow));
                 // The accounts read are a sample, so their levels leave gaps; each one is spread over
                 // the nearby rows (a bell of ±«spread» of the price) so the map reads as continuous.
                 const rows = new Map<number, number>();
@@ -510,7 +519,7 @@ function startReal(ctx: HeatmapSourceContext) {
                         if (k * step < price) longs[k - r0] = v;
                         else shorts[k - r0] = v;
                     }
-                    setLiqProfile(ctx.id, inputs.profile === false ? null : { row0: r0, step, longs, shorts, price, lastTime: bars.at(-1)!.time, window: REAL_WINDOW });
+                    setLiqProfile(ctx.id, inputs.profile === false ? null : { row0: r0, step, longs, shorts, price, lastTime: bars.at(-1)!.time, window: realWindow });
                     if (!roomMade && inputs.profile !== false) {
                         roomMade = true;
                         window.setTimeout(() => makeRoom(bars.at(-1)!.time, gridOf(ctx.timeframe).approx), 300);
