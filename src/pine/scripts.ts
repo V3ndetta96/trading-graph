@@ -341,6 +341,9 @@ export function registerScriptPersistence(): void {
             if (!Array.isArray(payload)) return;
             void (async () => {
                 const live = new Set(ctx.chart.indicators().map((h) => h.id));
+                // All scripts start at once, in their saved order: waiting for each one to finish
+                // its first run before starting the next added up (pages with several scripts).
+                const runs: Promise<void>[] = [];
                 for (const raw of payload as Partial<StoredScript>[]) {
                     if (!raw || typeof raw.source !== 'string' || typeof raw.id !== 'string' || live.has(raw.id)) continue;
                     const language: ScriptLanguage = raw.language === 'pinets-js' ? 'pinets-js' : 'pine';
@@ -348,16 +351,21 @@ export function registerScriptPersistence(): void {
                         restoreNotice?.(`No se restauró «${parseMeta(raw.source).title}»: el código JavaScript necesita tu permiso. Ábrelo desde el editor.`);
                         continue;
                     }
-                    const res = await addScript(ctx.chart, raw.source, {
-                        language,
-                        id: raw.id,
-                        inputs: raw.inputs && typeof raw.inputs === 'object' ? raw.inputs : undefined,
-                        props: raw.props && typeof raw.props === 'object' ? raw.props : undefined,
-                        libId: typeof raw.libId === 'string' ? raw.libId : undefined,
-                    });
-                    if (res.ok && res.handle && raw.visible === false) res.handle.setVisible(false);
-                    if (!res.ok) restoreNotice?.(`No se pudo restaurar «${parseMeta(raw.source).title}»: ${res.error}`);
+                    const source = raw.source;
+                    runs.push(
+                        addScript(ctx.chart, source, {
+                            language,
+                            id: raw.id,
+                            inputs: raw.inputs && typeof raw.inputs === 'object' ? raw.inputs : undefined,
+                            props: raw.props && typeof raw.props === 'object' ? raw.props : undefined,
+                            libId: typeof raw.libId === 'string' ? raw.libId : undefined,
+                        }).then((res) => {
+                            if (res.ok && res.handle && raw.visible === false) res.handle.setVisible(false);
+                            if (!res.ok) restoreNotice?.(`No se pudo restaurar «${parseMeta(source).title}»: ${res.error}`);
+                        }),
+                    );
                 }
+                await Promise.all(runs);
             })();
         },
     });

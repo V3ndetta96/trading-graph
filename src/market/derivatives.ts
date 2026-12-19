@@ -262,6 +262,25 @@ function liquidationBars(coin: string, long: boolean, grid: Grid, range: BarRang
 
 // ── Provider ────────────────────────────────────────────────────────────────────────────
 
+/** Starts loading a DERIV: series' sources at once (see preloadMacro). */
+export function preloadDeriv(symbol: string, timeframe: string): void {
+    const m = /^DERIV:([A-Z]+)_([A-Z_]+)$/i.exec(symbol.trim());
+    if (!m) return;
+    const coin = m[1]!.toUpperCase();
+    const field = m[2]!.toUpperCase();
+    const grid = gridOf(timeframe);
+    const quiet = (p: Promise<unknown>): void => void p.catch(() => {});
+    if (field.startsWith('OI') || field === 'FUNDING') {
+        quiet(oiBinance(coin, grid));
+        quiet(oiHl(coin));
+    }
+    if (field.startsWith('FUNDING')) {
+        quiet(fundingBinance(coin));
+        quiet(fundingHl(coin));
+    }
+    if (field === 'LSR') quiet(lsr(coin, grid));
+}
+
 export class DerivProvider implements DataProvider {
     info(): ProviderInfo {
         return { name: 'deriv', displayName: 'Derivados', capabilities: { enumerate: true, stream: true, symbolInfo: true } };

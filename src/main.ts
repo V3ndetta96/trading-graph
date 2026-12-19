@@ -22,7 +22,7 @@ import { registerMobileMenu } from './app/mobile-menu';
 import { withParallelHistory } from './market/coinbase-fast';
 import { withValidHistoryStart } from './market/hyperliquid-start';
 import { registerExchangeFilter } from './market/exchange-filter';
-import { currentPage, isFirstOpen, pageStorageKey, registerPages, resumeSetup, retireOldScripts, setUpFirstOpen } from './pages/pages';
+import { currentPage, isFirstOpen, pageStorageKey, applyPageDepth, prefetchPage, registerPages, resumeSetup, retireOldScripts, setUpFirstOpen, upgradePageScripts } from './pages/pages';
 import { THEME_IDS, registerThemeActions, registerThemes, themeMode } from './app/theme';
 import { listenIndicatorAlerts, registerAlerts } from './alerts/alerts';
 import { registerIndicatorPicker } from './indicators/picker';
@@ -71,7 +71,7 @@ const ws = new VelaWorkspace('#app', {
     symbol: page.initial?.symbol ?? 'BINANCE:BTCUSDT',
     timeframe: page.initial?.timeframe ?? '240',
     logScale: page.initial?.logScale ?? false,
-    bars: 3000,
+    bars: page.initial?.bars ?? 3000,
     live: true,
     // No background watermark (symbol/timeframe). Vela's small attribution link stays: its licence requires it.
     watermark: false,
@@ -121,7 +121,7 @@ void ws.chart.ready().then(() => document.getElementById('oc-splash')?.remove())
 if (firstOpen) void setUpFirstOpen(ws, page);
 else {
     void retireOldScripts(ws, page);
-    void resumeSetup(ws, page);
+    void resumeSetup(ws, page).then(() => upgradePageScripts(ws, page));
 }
 
 // Installable app (PWA): the service worker only caches the app's own files. Not in
@@ -134,4 +134,6 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
 
 (window as unknown as { __ws: VelaWorkspace }).__ws = ws;
 setLiquidityChart(() => ws.chart);
+void applyPageDepth(ws, page);
+prefetchPage(page, ws.chart.market.symbol || page.initial?.symbol || '', ws.chart.market.timeframe || page.initial?.timeframe || 'D');
 listenIndicatorAlerts(ws.chart as unknown as Parameters<typeof listenIndicatorAlerts>[0]);

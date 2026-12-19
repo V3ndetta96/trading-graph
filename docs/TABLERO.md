@@ -45,3 +45,11 @@ alertas de los indicadores».
   derecha para compararla con el precio de hoy. El M2 se publica una vez por mes, así que la línea
   se mueve sobre todo por los tipos de cambio. Las stablecoins son cerca del 0,2 % del total: pesan
   poco en el nivel, pero sus cambios se ven en su propio panel.
+
+## Velocidad de carga
+
+El Tablero abre con 1000 velas diarias (unos 3 años; al ir hacia atrás se cargan más), porque sus
+scripts calculan todas las velas. Además, al abrir cualquier página se piden a la vez todos los
+datos que van a usar sus scripts, y los scripts guardados arrancan juntos en lugar de uno por uno.
+En la máquina de prueba la página pasó de unos 4 s a unos 2,7 s hasta tener todo dibujado.
+

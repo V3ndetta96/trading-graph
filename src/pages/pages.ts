@@ -8,11 +8,13 @@ import { registerWidgetAction, type WidgetContext } from '@luxalgo/vela/plugin';
 import { Dialog } from '@luxalgo/vela/ui';
 import { load, save, WORKSPACE_KEY } from '../app/storage';
 import { h } from '../app/ui';
-import { addScript, appScripts, parseMeta, persistSoon } from '../pine/scripts';
+import { addScript, appScripts, parseMeta, persistSoon, updateScript } from '../pine/scripts';
 import { MINING_PAGE_SCRIPTS } from './mining-scripts';
 import { DERIV_PAGE_SCRIPTS } from './deriv-scripts';
 import { DASHBOARD_PAGE_SCRIPTS } from './macro-scripts';
 import { LIQ_ESTIMATED } from '../heatmaps/liquidations';
+import { preloadMacro } from '../market/macro';
+import { preloadDeriv } from '../market/derivatives';
 
 export interface PageSpec {
     id: string;
@@ -28,6 +30,11 @@ export interface PageSpec {
         native?: readonly string[];
         /** Take the default volume off (it would sit over a heatmap). */
         noVolume?: boolean;
+        /** Data the scripts ask for with a symbol built at run time (`{coin}` is the chart's
+         *  coin); the fixed ones are read from the scripts themselves. */
+        prefetch?: readonly string[];
+        /** Candles loaded on opening (the main chart loads 3000; scrolling back loads more). */
+        bars?: number;
     };
 }
 
@@ -43,7 +50,7 @@ export const PAGES: readonly PageSpec[] = [
         id: 'derivados',
         title: 'Derivados',
         description: 'Interés abierto y funding de Binance y Hyperliquid juntos, basis y CVD de spot y perpetuos.',
-        initial: { symbol: 'BINANCE:BTCUSDT.P', timeframe: '240', logScale: false, scripts: DERIV_PAGE_SCRIPTS },
+        initial: { symbol: 'BINANCE:BTCUSDT.P', timeframe: '240', logScale: false, prefetch: ['DERIV:{coin}_OI', 'DERIV:{coin}_FUNDING'], scripts: DERIV_PAGE_SCRIPTS },
     },
     {
         id: 'liquidez',
@@ -55,7 +62,7 @@ export const PAGES: readonly PageSpec[] = [
         id: 'tablero',
         title: 'Tablero',
         description: 'La lectura del día en un cuadro (costo, etapa, funding, interés abierto, stablecoins, liquidez global) con alertas, sobre el mapa de liquidaciones en diario.',
-        initial: { symbol: 'BINANCE:BTCUSDT', timeframe: 'D', logScale: true, scripts: DASHBOARD_PAGE_SCRIPTS, native: [LIQ_ESTIMATED], noVolume: true },
+        initial: { symbol: 'BINANCE:BTCUSDT', timeframe: 'D', logScale: true, bars: 1000, prefetch: ['DERIV:BTC_OI', 'DERIV:BTC_FUNDING'], scripts: DASHBOARD_PAGE_SCRIPTS, native: [LIQ_ESTIMATED], noVolume: true },
     },
 ];
 
@@ -103,6 +110,73 @@ const setupMark = (key: 'pageSetupStarted' | 'pageSetupDone', id: string, on?: b
     return on;
 };
 
+// The source each page script had when the app put it on the page, by page and title, as a
+// hash: a later version of the app replaces it only if the user has not edited it since.
+const hashOf = (text: string): string => {
+    let h = 5381;
+    for (let i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) | 0;
+    return (h >>> 0).toString(36);
+};
+type Installed = Record<string, Record<string, string>>;
+const markInstalled = (pageId: string, source: string): void => {
+    const all = load<Installed>('pageScriptHashes', {});
+    (all[pageId] ??= {})[parseMeta(source).title] = hashOf(source);
+    save('pageScriptHashes', all);
+};
+
+/** A page that loads fewer candles on opening (the Tablero: its scripts run on every candle,
+ *  and 1000 daily candles, about 3 years, are enough for the reading of the day) gets that
+ *  depth once, also when it was saved before with the default. Scrolling back loads more. */
+export async function applyPageDepth(ws: VelaWorkspace, page: PageSpec): Promise<void> {
+    const bars = page.initial?.bars;
+    if (!bars) return;
+    const done = new Set(load<string[]>('pageDepthSet', []));
+    if (done.has(page.id)) return;
+    await ws.chart.ready();
+    if ((ws.chart.market.bars ?? 0) > bars) await ws.chart.setMarket({ bars }).catch(() => undefined);
+    done.add(page.id);
+    save('pageDepthSet', [...done]);
+}
+
+/** On a page opened before: its scripts move to the version of this app (a fix, a new
+ *  setting), keeping the user's settings, unless the user edited that script's code. */
+export async function upgradePageScripts(ws: VelaWorkspace, page: PageSpec): Promise<void> {
+    if (!page.initial?.scripts.length) return;
+    await ws.chart.ready();
+    // Saved scripts are restored a moment after the chart is ready.
+    await new Promise((resolve) => setTimeout(resolve, 4000));
+    const installed = load<Installed>('pageScriptHashes', {})[page.id] ?? {};
+    let changed = false;
+    for (const s of page.initial.scripts) {
+        const title = parseMeta(s.source).title;
+        const handle = appScripts(ws.chart).find((h) => parseMeta(h.source!).title === title);
+        if (!handle || handle.source === s.source) continue;
+        const mine = installed[title];
+        if (mine && hashOf(handle.source!) !== mine) continue; // edited by the user: left alone
+        const res = await updateScript(handle, s.source);
+        if (res.ok) {
+            markInstalled(page.id, s.source);
+            changed = true;
+        }
+    }
+    if (changed) persistSoon(ws.context());
+}
+
+/** Starts loading every data series the page's scripts will ask for, all at once: a script
+ *  asks for its series one after another, and each wait for the network added up (7–9 s for
+ *  the Tablero on a phone). The data providers keep what was loaded, so the scripts find it. */
+export function prefetchPage(page: PageSpec, symbol: string, timeframe: string): void {
+    const initial = page.initial;
+    if (!initial) return;
+    const coin = /:([A-Z0-9]+?)(?:USDT|USDC|USD)(?:\.P)?$/i.exec(symbol)?.[1]?.toUpperCase() ?? 'BTC';
+    const wanted = new Set<string>((initial.prefetch ?? []).map((sym) => sym.replace('{coin}', coin)));
+    for (const s of initial.scripts) for (const m of s.source.matchAll(/request\.security\(\s*"([^"]+)"/g)) wanted.add(m[1]!);
+    for (const sym of wanted) {
+        if (/^DERIV:/i.test(sym)) preloadDeriv(sym, timeframe);
+        else preloadMacro(sym);
+    }
+}
+
 async function addMissing(ws: VelaWorkspace, page: PageSpec): Promise<void> {
     const initial = page.initial!;
     const natives = new Set(ws.chart.indicators().map((h) => h.nativeType).filter(Boolean));
@@ -112,6 +186,7 @@ async function addMissing(ws: VelaWorkspace, page: PageSpec): Promise<void> {
         if (titles.has(parseMeta(s.source).title)) continue;
         const res = await addScript(ws.chart, s.source, { language: 'pine' });
         if (!res.ok) ws.toast(`No se pudo agregar un indicador de la página: ${res.error}`, 'error', 8000);
+        else markInstalled(page.id, s.source);
         persistSoon(ws.context());
     }
     setupMark('pageSetupDone', page.id, true);

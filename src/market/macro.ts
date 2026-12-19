@@ -96,6 +96,18 @@ function loadSeries(kind: Kind, code: string): Promise<Point[]> {
     return entry.promise;
 }
 
+/** Starts loading every series of a macro symbol (`ECONOMICS:USM2 + STABLE:TOTAL`, …) at once,
+ *  so the scripts that ask for them one after another find them already in memory. */
+export function preloadMacro(symbol: string): void {
+    const i = symbol.indexOf(':');
+    if (i < 0) return;
+    try {
+        for (const { kind, code } of leaves(parse(symbol.slice(i + 1), symbol.slice(0, i).toUpperCase()))) void loadSeries(kind, code).catch(() => {});
+    } catch {
+        /* not a macro symbol: nothing to load ahead */
+    }
+}
+
 // ── Expressions ─────────────────────────────────────────────────────────────────────────
 
 type Node =
