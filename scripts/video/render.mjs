@@ -6,7 +6,8 @@
 //   node scripts/video/render.mjs <guion.json> <carpeta de capturas> <salida.mp4>
 //
 // The script (guion) is a JSON file: { "scenes": [ { "image", "seconds", "label", "caption",
-// "from": [x, y, w], "to": [x, y, w], "box"?: [x, y, w, h] } , ... ], "end": { ... } }.
+// "from": [x, y, w], "to": [x, y, w], "box"?: [x, y, w, h], "voice"?: "file.wav" } , ... ],
+// "end": { ... } }. A voice file is relative to the script; the scene should last as long as it.
 // Camera rectangles are in the screenshot's pixels: left, top and width (the height follows the
 // frame). Needs ffmpeg on the PATH and Playwright's Chromium.
 import { chromium } from '@playwright/test';
@@ -196,7 +197,27 @@ await writeFile(list, files.map((f) => `file '${f}'`).join('\n'));
 const silent = join(work, 'video.mp4');
 await run('ffmpeg', ['-y', '-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', silent]);
 const tmpOut = outPath.replace(/\.mp4$/, '.tmp.mp4');
-await run('ffmpeg', ['-y', '-i', silent, '-i', music, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', '-shortest', '-movflags', '+faststart', tmpOut]);
+// Narration: each scene's «voice» (a WAV file) starts 0.3 s into its scene; under a voice the
+// music drops to a bed, so the words stay clear.
+const voiced = [];
+let at = 0;
+for (const s of scenes) {
+    if (s.voice) voiced.push({ file: resolve(dirname(scriptPath), s.voice), at: at + 0.3 });
+    at += Math.round(s.seconds * FPS) / FPS;
+}
+const audioIn = ['-i', music, ...voiced.flatMap((v) => ['-i', v.file])];
+let audioMap = ['-map', '1:a'];
+if (voiced.length) {
+    const parts = voiced.map((v, k) => `[${k + 2}:a]aresample=44100,aformat=channel_layouts=stereo,adelay=${Math.round(v.at * 1000)}:all=1,volume=1.6[v${k}]`);
+    const filter = [
+        ...parts,
+        `${voiced.map((_, k) => `[v${k}]`).join('')}amix=inputs=${voiced.length}:normalize=0[voz]`,
+        '[1:a]volume=0.45[bed]',
+        '[bed][voz]amix=inputs=2:normalize=0:duration=first,alimiter=limit=0.95[a]',
+    ].join(';');
+    audioMap = ['-filter_complex', filter, '-map', '[a]'];
+}
+await run('ffmpeg', ['-y', '-i', silent, ...audioIn, '-map', '0:v', ...audioMap, '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', '-shortest', '-movflags', '+faststart', tmpOut]);
 await rename(tmpOut, outPath);
 await rm(work, { recursive: true, force: true });
 console.log(`video: ${outPath} (${total.toFixed(1)} s, ${((await stat(outPath)).size / 1e6).toFixed(1)} MB)`);

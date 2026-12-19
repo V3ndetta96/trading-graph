@@ -1,0 +1,88 @@
+# El Short semanal: cada lunes toma capturas de la app con datos reales, escribe el guion con los
+# números de la semana, le pone voz (Piper, sin servicios externos) y arma el video
+# (scripts/semanal.ts y scripts/video/render.mjs). Lo deja como una «release» del repositorio,
+# con el título y la descripción sugeridos, para descargarlo desde el celu y subirlo a YouTube.
+name: Short semanal
+
+on:
+  schedule:
+    - cron: '41 11 * * 1' # lunes 8:41 en Argentina, con la vela del domingo ya publicada
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  VOZ: es/es_ES/davefx/medium/es_ES-davefx-medium
+
+jobs:
+  short:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - run: npm ci
+
+      - name: Instalar el navegador, ffmpeg y Piper
+        run: |
+          npx playwright install --with-deps chromium
+          sudo apt-get install -y -qq ffmpeg > /dev/null
+          pip install -q piper-tts
+
+      - name: Guardar la voz entre corridas
+        uses: actions/cache@v4
+        with:
+          path: voz
+          key: voz-${{ env.VOZ }}
+
+      - name: Descargar la voz
+        run: |
+          mkdir -p voz
+          n=$(basename $VOZ)
+          if [ ! -f voz/$n.onnx ]; then
+            base=https://huggingface.co/rhasspy/piper-voices/resolve/main/$VOZ
+            curl -sfL -o voz/$n.onnx $base.onnx
+            curl -sfL -o voz/$n.onnx.json $base.onnx.json
+          fi
+          echo "VOICE=$PWD/voz/$n.onnx" >> $GITHUB_ENV
+
+      - name: Compilar la versión web
+        run: npm run build:pages
+
+      - name: Poner los datos publicados
+        run: |
+          if git fetch --depth=1 origin gh-pages; then
+            git archive FETCH_HEAD data | tar -x -C dist
+          fi
+
+      - name: Hacer el video
+        run: node --experimental-strip-types --no-warnings scripts/semanal.ts semanal
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: semanal
+          path: semanal/
+
+      - name: Publicar el video para descargarlo
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          dia=$(date -u +%Y-%m-%d)
+          cp semanal/video.mp4 "semanal/trading-graph-semanal-$dia.mp4"
+          gh release delete "semanal-$dia" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "semanal-$dia" "semanal/trading-graph-semanal-$dia.mp4" \
+            --title "Short semanal $dia" --notes-file semanal/texto.md --latest=false
+          # Se guardan los últimos 8 videos.
+          gh release list --limit 100 --json tagName --jq '.[].tagName' | grep '^semanal-' | sort -r | tail -n +9 | \
+            while read t; do gh release delete "$t" --yes --cleanup-tag; done

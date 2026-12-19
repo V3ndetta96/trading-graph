@@ -9,15 +9,16 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { chromium, devices, type BrowserContext, type Page } from '@playwright/test';
 import { get, unzipFirst } from '../server/derivatives.ts';
 
 const OUT = process.argv[2] ?? 'capturas';
 const PORT = 4173;
-const APP = `http://127.0.0.1:${PORT}/trading-graph/`;
-const SPOT = 'https://data.binance.vision/data/spot';
+export const APP = `http://127.0.0.1:${PORT}/trading-graph/`;
+export const SPOT = 'https://data.binance.vision/data/spot';
 const UM = 'https://data.binance.vision/data/futures/um';
-const DAY = 86_400_000;
+export const DAY = 86_400_000;
 const MS: Record<string, number> = { '1m': 6e4, '5m': 3e5, '15m': 9e5, '30m': 18e5, '1h': 36e5, '2h': 72e5, '4h': 144e5, '6h': 216e5, '12h': 432e5, '1d': DAY };
 
 type Row = [number, string, string, string, string, string, number, string, number, string, string, string];
@@ -39,7 +40,7 @@ const ms = (v: string): number => {
 };
 
 /** Candles from the archive: whole months up to the last one, then the days of this month. */
-async function candles(base: string, symbol: string, interval: string, from: string): Promise<Row[]> {
+export async function candles(base: string, symbol: string, interval: string, from: string): Promise<Row[]> {
     const files: string[] = [];
     const now = Date.now();
     const thisMonth = ym(now);
@@ -88,6 +89,71 @@ async function metrics(days: number): Promise<Array<{ t: number; oi: number; lsr
     return out;
 }
 
+/**
+ * Binance's funding for this month, rebuilt from the premium index (the archive publishes the
+ * funding itself only by whole months, and GitHub can't reach Binance's API). Binance's rule:
+ * each 8-hour funding is the time-weighted average premium P of the interval plus
+ * clamp(0.01 % − P, −0.05 %, 0.05 %). The premium is taken every minute here (Binance takes it
+ * every 5 seconds), so a value can differ in the last digits; the check against last month's
+ * real file is printed to the log.
+ */
+async function premium(days: number[]): Promise<Map<number, number>> {
+    const out = new Map<number, number>();
+    await pool(days, 8, async (d) => {
+        const res = await get(`${UM}/daily/premiumIndexKlines/BTCUSDT/1m/BTCUSDT-1m-${ymd(d)}.zip`);
+        if (!res) return;
+        for (const line of unzipFirst(Buffer.from(await res.arrayBuffer())).split(/\r?\n/)) {
+            const c = line.split(',');
+            if (/^\d/.test(c[0] ?? '')) out.set(ms(c[0]!), Number(c[4]));
+        }
+    });
+    return out;
+}
+
+function fundingOf(prem: Map<number, number>, from: number, to: number): Array<[number, number]> {
+    const out: Array<[number, number]> = [];
+    for (let end = from + 8 * 3_600_000; end <= to; end += 8 * 3_600_000) {
+        let sum = 0;
+        let weights = 0;
+        for (let i = 0; i < 480; i++) {
+            const v = prem.get(end - 8 * 3_600_000 + i * 60_000);
+            if (v === undefined) continue;
+            sum += v * (i + 1);
+            weights += i + 1;
+        }
+        if (weights < 480 * 400) continue; // more than a few minutes missing
+        const p = sum / weights;
+        out.push([end, p + Math.max(-0.0005, Math.min(0.0005, 0.0001 - p))]);
+    }
+    return out;
+}
+
+export async function fundingFromPremium(): Promise<Array<[number, number]>> {
+    const today = Math.floor(Date.now() / DAY) * DAY;
+    const month = Date.parse(`${ym(today)}-01T00:00:00Z`);
+    const days: number[] = [];
+    for (let t = month; t < today; t += DAY) days.push(t);
+    const rows = fundingOf(await premium(days), month, today);
+    // Check the method on the last 7 days of last month, against the real file.
+    try {
+        const prevDays = [7, 6, 5, 4, 3, 2, 1].map((k) => month - k * DAY);
+        const rebuilt = fundingOf(await premium(prevDays), prevDays[0]!, month);
+        const res = await get(`${UM}/monthly/fundingRate/BTCUSDT/BTCUSDT-fundingRate-${ym(month - DAY)}.zip`);
+        if (res) {
+            const real = new Map<number, number>();
+            for (const line of unzipFirst(Buffer.from(await res.arrayBuffer())).split(/\r?\n/)) {
+                const c = line.split(',');
+                if (/^\d/.test(c[0] ?? '')) real.set(Math.round(ms(c[0]!) / 60_000) * 60_000, Number(c[2]));
+            }
+            const diffs = rebuilt.filter(([t]) => real.has(t)).map(([t, v]) => Math.abs(v - real.get(t)!) * 100);
+            if (diffs.length) console.log(`funding reconstruido vs. real (${diffs.length} valores): error medio ${(diffs.reduce((a, b) => a + b, 0) / diffs.length).toFixed(5)} %, máximo ${Math.max(...diffs).toFixed(5)} %`);
+        }
+    } catch (e) {
+        console.log(`no se pudo comparar el funding reconstruido: ${(e as Error).message}`);
+    }
+    return rows;
+}
+
 // ── The app, served locally, with Binance answered from the archive ─────────────────────────
 
 const H = { 'access-control-allow-origin': '*' };
@@ -110,7 +176,7 @@ function slice(rows: Row[], q: URLSearchParams): Row[] {
     return upto.slice(Math.max(0, upto.length - limit));
 }
 
-async function routes(ctx: BrowserContext, data: Awaited<ReturnType<typeof loadData>>): Promise<void> {
+export async function routes(ctx: BrowserContext, data: Awaited<ReturnType<typeof loadData>>): Promise<void> {
     await ctx.route(/^https:\/\/(?!127)/, async (route) => {
         const u = new URL(route.request().url());
         const q = u.searchParams;
@@ -150,7 +216,7 @@ async function routes(ctx: BrowserContext, data: Awaited<ReturnType<typeof loadD
     });
 }
 
-async function loadData() {
+export async function loadData() {
     const monthsAgo = (n: number): string => {
         const d = new Date();
         d.setUTCDate(1);
@@ -168,13 +234,14 @@ async function loadData() {
     try {
         funding = JSON.parse(process.env.FUNDING || '[]') as Array<[number, number]>;
     } catch {
-        console.log('el valor «funding» no es JSON: se usa el historial publicado');
+        console.log('el valor «funding» no es JSON: se reconstruye');
     }
+    if (!funding.length) funding = await fundingFromPremium();
     console.log(`funding de Binance de este mes: ${funding.length} valores`);
     return { candles: { 'spot:1d': spot1d, 'spot:4h': spot4h, 'perp:4h': perp4h, 'perp:1h': perp1h } as Record<string, Row[]>, metrics: m, funding };
 }
 
-function serve(): Promise<ChildProcess> {
+export function serve(): Promise<ChildProcess> {
     const child = spawn('npx', ['vite', 'preview', '--host', '127.0.0.1', '--port', String(PORT), '--strictPort'], {
         env: { ...process.env, TG_BASE: '/trading-graph/', TG_STATIC: '1' },
         stdio: 'ignore',
@@ -255,4 +322,5 @@ async function main(): Promise<void> {
     }
 }
 
-await main();
+// Run only when called directly (scripts/semanal.ts imports the pieces).
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) await main();
