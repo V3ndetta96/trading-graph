@@ -11,13 +11,23 @@ import { h } from '../app/ui';
 import { addScript, appScripts, parseMeta, persistSoon } from '../pine/scripts';
 import { MINING_PAGE_SCRIPTS } from './mining-scripts';
 import { DERIV_PAGE_SCRIPTS } from './deriv-scripts';
+import { LIQ_ESTIMATED } from '../heatmaps/liquidations';
 
 export interface PageSpec {
     id: string;
     title: string;
     description: string;
     /** First-open chart: symbol, timeframe, log scale and scripts. Absent for the main page. */
-    initial?: { symbol: string; timeframe: string; logScale: boolean; scripts: readonly { key: string; source: string }[] };
+    initial?: {
+        symbol: string;
+        timeframe: string;
+        logScale: boolean;
+        scripts: readonly { key: string; source: string }[];
+        /** Native indicators (heatmaps) by type. */
+        native?: readonly string[];
+        /** Take the default volume off (it would sit over a heatmap). */
+        noVolume?: boolean;
+    };
 }
 
 export const PAGES: readonly PageSpec[] = [
@@ -33,6 +43,12 @@ export const PAGES: readonly PageSpec[] = [
         title: 'Derivados',
         description: 'Interés abierto y funding de Binance y Hyperliquid juntos, basis y CVD de spot y perpetuos.',
         initial: { symbol: 'BINANCE:BTCUSDT.P', timeframe: '240', logScale: false, scripts: DERIV_PAGE_SCRIPTS },
+    },
+    {
+        id: 'liquidez',
+        title: 'Liquidez',
+        description: 'Mapa de calor de liquidaciones sobre el precio: dónde se acumulan y hacia dónde puede ir a buscarlas el mercado.',
+        initial: { symbol: 'BINANCE:BTCUSDT.P', timeframe: '60', logScale: false, scripts: [], native: [LIQ_ESTIMATED], noVolume: true },
     },
 ];
 
@@ -71,6 +87,8 @@ function urlOf(page: PageSpec): string {
 export async function setUpFirstOpen(ws: VelaWorkspace, page: PageSpec): Promise<void> {
     if (!page.initial) return;
     await ws.chart.ready();
+    if (page.initial.noVolume) for (const h of ws.chart.indicators()) if (h.nativeType === 'volume') h.remove();
+    for (const type of page.initial.native ?? []) ws.context().addNativeIndicator(type);
     for (const s of page.initial.scripts) {
         const res = await addScript(ws.chart, s.source, { language: 'pine' });
         if (!res.ok) ws.toast(`No se pudo agregar un indicador de la página: ${res.error}`, 'error', 8000);

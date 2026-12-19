@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { CHAIN_SERIES, FX_CURRENCIES, M2_SERIES } from '../src/market/macro-catalog.ts';
 import { downloadSeries, type SeriesKind } from '../server/macro.ts';
 import { buildDerivatives } from '../server/derivatives.ts';
+import { buildHyperliquidLiquidations } from '../server/hl-positions.ts';
 
 const dir = process.argv[2];
 if (!dir) {
@@ -61,6 +62,13 @@ if (missing.length) {
 
 // Derivatives history (Binance public files, Hyperliquid), updated from yesterday's copies.
 const deriv = await buildDerivatives(dir, (line) => console.log(line));
+
+// Real liquidation levels of Hyperliquid's largest accounts. A failure keeps the last snapshot.
+try {
+    await buildHyperliquidLiquidations(dir, (line) => console.log(line));
+} catch (err) {
+    deriv.failed.push(`liquidaciones reales de Hyperliquid (${err instanceof Error ? err.message : String(err)})`);
+}
 
 const files = (await readdir(dir)).filter((f) => f.endsWith('.json') && f !== 'index.json');
 await writeFile(

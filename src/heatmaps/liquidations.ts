@@ -1,0 +1,423 @@
+// «Mapa de liquidaciones (estimado)»: a heatmap over the price, in the chart's own heatmap
+// layer (Vela `defineHeatmap`), of where leveraged positions would be liquidated.
+//
+// Method (public, the one commercial maps describe; no code or brand of theirs is used):
+// every rise of Binance's open interest is new positions opened at about that candle's price.
+// That money is split between longs and shorts and between typical leverages (10x, 25x, 50x,
+// 100x), and each part waits at its liquidation price: for a long, entry × (1 − 1/leverage +
+// maintenance margin), for a short, entry × (1 + 1/leverage − maintenance margin). A level is
+// erased when the price reaches it (those positions were liquidated); a fall of open interest
+// closes every waiting level in proportion; and old levels fade with a half-life, since
+// positions also close without showing in the totals. Each column is the map as it stood at the
+// end of that candle. It is an estimate, not real positions.
+import type { InputValue, OHLCV } from '@luxalgo/vela';
+import { defineHeatmap, type HeatmapColumn, type HeatmapPalette, type HeatmapSourceContext, type HeatmapView } from '@luxalgo/vela/plugin';
+import { DATA, oiBinance } from '../market/derivatives';
+import { gridOf, sampler } from '../market/macro';
+
+export const LIQ_ESTIMATED = 'tg.liq-estimado';
+export const LIQ_REAL = 'tg.liq-hyperliquid';
+const REAL_WINDOW = 0.3;
+
+const MMR = 0.005; // maintenance margin of Binance's first tiers, about 0.4–0.5 %
+const LEVERAGES = [10, 25, 50, 100] as const;
+const WINDOW = 0.2; // rows drawn: ±20 % around each candle's close (10x liquidates at ±9.5 %)
+
+// ── Look ────────────────────────────────────────────────────────────────────────────────
+
+const PALETTES: Record<string, HeatmapPalette> = {
+    // Dark violet to bright yellow over a transparent low end, so the candles stay readable.
+    Clásica: [
+        { at: 0, color: 'rgba(44, 12, 86, 0)' },
+        { at: 0.2, color: 'rgba(52, 24, 120, 0.32)' },
+        { at: 0.42, color: 'rgba(52, 72, 190, 0.72)' },
+        { at: 0.62, color: 'rgba(31, 158, 154, 0.92)' },
+        { at: 0.8, color: '#5fd068' },
+        { at: 0.93, color: '#e4ef3c' },
+        { at: 1, color: '#fffbd0' },
+    ],
+    Fuego: [
+        { at: 0, color: 'rgba(60, 8, 40, 0)' },
+        { at: 0.15, color: 'rgba(110, 16, 70, 0.6)' },
+        { at: 0.4, color: '#c2185b' },
+        { at: 0.65, color: '#f4511e' },
+        { at: 0.85, color: '#ffb300' },
+        { at: 1, color: '#fff3c4' },
+    ],
+};
+/** «Largos y cortos»: shorts above the price in cool colors, longs below in warm ones. */
+const SHORTS: HeatmapPalette = [
+    { at: 0, color: 'rgba(10, 60, 70, 0)' },
+    { at: 0.15, color: 'rgba(14, 79, 92, 0.6)' },
+    { at: 0.45, color: '#12a39a' },
+    { at: 0.75, color: '#46d9b0' },
+    { at: 1, color: '#c8ffe9' },
+];
+const LONGS: HeatmapPalette = [
+    { at: 0, color: 'rgba(80, 10, 50, 0)' },
+    { at: 0.15, color: 'rgba(110, 18, 64, 0.6)' },
+    { at: 0.45, color: '#d81b60' },
+    { at: 0.75, color: '#ff7043' },
+    { at: 1, color: '#ffe0b2' },
+];
+const MARKS = { Suave: 'smooth', Bloques: 'tiles', Elipses: 'ellipses' } as const;
+
+const usd = new Intl.NumberFormat('es-AR', { notation: 'compact', maximumFractionDigits: 1 });
+const formatUsd = (v: number): string => `${usd.format(v)} USD`;
+
+function viewOf(inputs: Readonly<Record<string, InputValue>>, title = 'Liquidaciones estimadas', defaultPalette = 'Clásica'): HeatmapView {
+    const paletteName = String(inputs.palette ?? defaultPalette);
+    const split = paletteName === 'Largos y cortos';
+    const hidden = Math.min(0.9, Math.max(0, Number(inputs.hide ?? 30) / 100));
+    return {
+        mark: MARKS[String(inputs.mark ?? 'Suave') as keyof typeof MARKS] ?? 'smooth',
+        scale: {
+            palette: split ? SHORTS : (PALETTES[paletteName] ?? PALETTES.Clásica!),
+            transform: 'sqrt',
+            robust: [hidden, 0.995],
+            below: 'hide',
+            ...(split ? { split: { at: 'last' as const, below: LONGS } } : {}),
+        },
+        opacity: 0.9,
+        extendLast: true,
+        profile: inputs.profile === false ? false : { width: 0.14 },
+        colorbar: { position: 'top-right', title },
+        hover: 'magnifier',
+        format: formatUsd,
+    };
+}
+
+// ── Model ───────────────────────────────────────────────────────────────────────────────
+
+/** The coin of a chart symbol: BINANCE:BTCUSDT.P → BTC, COINBASE:BTC-USD → BTC, HYPERLIQUID:BTC → BTC. */
+export function coinOf(symbol: string): string {
+    const bare = symbol.split(':').pop()!.toUpperCase().replace(/\.P$/, '');
+    return bare.replace(/(-USD|USDT|USDC|BUSD|USD)$/, '') || bare;
+}
+
+/** A row height of about 0.12 % of the price, rounded to 1, 2, 2.5 or 5 × 10^k. */
+function niceStep(price: number): number {
+    const raw = price * 0.0012;
+    const p = 10 ** Math.floor(Math.log10(raw));
+    const m = raw / p;
+    return (m < 1.5 ? 1 : m < 2.25 ? 2 : m < 3.5 ? 2.5 : m < 7.5 ? 5 : 10) * p;
+}
+
+interface MapState {
+    columns: HeatmapColumn[];
+    /** Liquidation money waiting at each row after the last candle, by side. */
+    longs: Float64Array;
+    shorts: Float64Array;
+    row0: number;
+    step: number;
+}
+
+function simulate(bars: readonly OHLCV[], oi: readonly [number, number][], barMs: number, inputs: Readonly<Record<string, InputValue>>): MapState | null {
+    const n = bars.length;
+    if (n < 3 || !oi.length) return null;
+    const last = bars[n - 1]!.close;
+    const step = niceStep(last);
+    let lo = Infinity;
+    let hi = -Infinity;
+    for (const b of bars) {
+        if (b.low < lo) lo = b.low;
+        if (b.high > hi) hi = b.high;
+    }
+    const row0 = Math.floor((lo * (1 - WINDOW)) / step);
+    const rows = Math.ceil((hi * (1 + WINDOW)) / step) - row0 + 1;
+    if (rows > 20_000) return null;
+    const rowOf = (price: number): number => Math.floor(price / step) - row0;
+
+    // Open interest at each candle's close, and its changes spread over the candles they cover
+    // (4-hour history under a 1-hour chart moves once every four candles), weighted by volume.
+    const read = sampler(oi as [number, number][]);
+    const oiAt = bars.map((b, i) => read(i + 1 < n ? bars[i + 1]!.time : b.time + barMs));
+    const delta = new Float64Array(n);
+    let from = -1;
+    for (let i = 0; i < n; i++) {
+        if (!Number.isFinite(oiAt[i]!)) continue;
+        if (from < 0 || !Number.isFinite(oiAt[from]!)) {
+            from = i;
+            continue;
+        }
+        if (oiAt[i] === oiAt[from]) continue;
+        const d = oiAt[i]! - oiAt[from]!;
+        let vol = 0;
+        for (let k = from + 1; k <= i; k++) vol += bars[k]!.volume || 0;
+        for (let k = from + 1; k <= i; k++) delta[k] += vol > 0 ? (d * (bars[k]!.volume || 0)) / vol : d / (i - from);
+        from = i;
+    }
+
+    const weights = LEVERAGES.map((l) => Math.max(0, Number(inputs[`w${l}`] ?? 0)));
+    const wsum = weights.reduce((a, b) => a + b, 0) || 1;
+    const halfLife = Math.max(0.5, Number(inputs.halfLife ?? 10));
+    const decay = 0.5 ** (barMs / 86_400_000 / halfLife);
+    const byCandle = String(inputs.split ?? 'Según la vela') === 'Según la vela';
+
+    const longs = new Float64Array(rows);
+    const shorts = new Float64Array(rows);
+    const columns: HeatmapColumn[] = [];
+    for (let i = 0; i < n; i++) {
+        const b = bars[i]!;
+        // 1) The candle's range liquidates what it reaches.
+        const rl = Math.max(0, rowOf(b.low));
+        for (let r = rl; r < rows; r++) longs[r] = 0;
+        const rh = Math.min(rows - 1, rowOf(b.high));
+        for (let r = 0; r <= rh; r++) shorts[r] = 0;
+        // 2) Time and closed positions thin out what waits.
+        let keep = decay;
+        const prev = i > 0 ? oiAt[i - 1]! : NaN;
+        if (delta[i]! < 0 && Number.isFinite(prev) && prev > 0) keep *= Math.max(0, 1 + delta[i]! / prev);
+        if (keep !== 1) {
+            for (let r = 0; r < rows; r++) {
+                longs[r]! *= keep;
+                shorts[r]! *= keep;
+            }
+        }
+        // 3) New positions wait at their liquidation prices.
+        if (delta[i]! > 0) {
+            const entry = (b.high + b.low + b.close) / 3;
+            const longShare = byCandle ? (b.close >= b.open ? 0.6 : 0.4) : 0.5;
+            LEVERAGES.forEach((lev, k) => {
+                const money = (delta[i]! * weights[k]!) / wsum;
+                if (money <= 0) return;
+                const rL = rowOf(entry * (1 - 1 / lev + MMR));
+                const rS = rowOf(entry * (1 + 1 / lev - MMR));
+                if (rL >= 0 && rL < rows) longs[rL] += money * longShare;
+                if (rS >= 0 && rS < rows) shorts[rS] += money * (1 - longShare);
+            });
+        }
+        // 4) The column: the map at the end of this candle, ±20 % around its close.
+        const a = Math.max(0, rowOf(b.close * (1 - WINDOW)));
+        const z = Math.min(rows - 1, rowOf(b.close * (1 + WINDOW)));
+        const values = new Float32Array(z - a + 1);
+        let any = false;
+        for (let r = a; r <= z; r++) {
+            const v = longs[r]! + shorts[r]!;
+            values[r - a] = v > 0 ? v : NaN;
+            if (v > 0) any = true;
+        }
+        if (any) columns.push({ time: b.time, end: b.time + barMs, values, from: (row0 + a) * step });
+    }
+    return { columns, longs, shorts, row0, step };
+}
+
+/** The strongest waiting level above and below the price, for the two price lines. */
+function strongest(state: MapState, price: number): { up?: [number, number]; down?: [number, number] } {
+    const out: { up?: [number, number]; down?: [number, number] } = {};
+    const pr = Math.floor(price / state.step) - state.row0;
+    for (let r = 0; r < state.shorts.length; r++) {
+        const p = (state.row0 + r + 0.5) * state.step;
+        if (r > pr && state.shorts[r]! > (out.up?.[1] ?? 0) && p < price * (1 + WINDOW)) out.up = [p, state.shorts[r]!];
+        if (r < pr && state.longs[r]! > (out.down?.[1] ?? 0) && p > price * (1 - WINDOW)) out.down = [p, state.longs[r]!];
+    }
+    return out;
+}
+
+// ── Heatmap type ────────────────────────────────────────────────────────────────────────
+
+function start(ctx: HeatmapSourceContext) {
+    const coin = coinOf(ctx.symbol);
+    const grid = gridOf(ctx.timeframe);
+    let inputs = ctx.inputs;
+    let stopped = false;
+    let paused = false;
+    let lastBarTime = 0;
+    let lastRun = 0;
+    let timer = 0;
+    let oi: [number, number][] = [];
+    let warned = false;
+
+    const draw = (): void => {
+        if (stopped) return;
+        const bars = ctx.bars();
+        if (!bars.length) return;
+        const state = simulate(bars, oi, grid.approx, inputs);
+        if (!state) {
+            ctx.setStatus('idle');
+            if (!warned && oi.length === 0) {
+                warned = true;
+                // Nothing to draw: no open interest for this coin (no Binance perpetual).
+            }
+            return;
+        }
+        ctx.grid.setRows({ step: state.step });
+        ctx.grid.set(state.columns);
+        const price = bars.at(-1)!.close;
+        const s = strongest(state, price);
+        const showLines = inputs.lines !== false;
+        ctx.emit({
+            priceLines: showLines
+                ? [
+                      ...(s.up ? [{ id: 'liq-up', paneId: '', price: s.up[0], color: '#46d9b0', lineStyle: 'dashed' as const, width: 1, title: `Cortos ${usd.format(s.up[1])}` }] : []),
+                      ...(s.down ? [{ id: 'liq-down', paneId: '', price: s.down[0], color: '#ff7043', lineStyle: 'dashed' as const, width: 1, title: `Largos ${usd.format(s.down[1])}` }] : []),
+                  ]
+                : [],
+        });
+        ctx.setStatus(ctx.live ? 'live' : 'idle');
+        lastRun = Date.now();
+        lastBarTime = bars.at(-1)!.time;
+    };
+
+    const load = async (): Promise<void> => {
+        ctx.setStatus('loading');
+        try {
+            oi = await oiBinance(coin, grid);
+        } catch {
+            oi = [];
+        }
+        draw();
+    };
+
+    void load();
+    // Fresh open interest every minute (the loader caches; Binance updates every 5 minutes).
+    timer = window.setInterval(() => {
+        if (!paused && ctx.live) void load();
+    }, 60_000);
+
+    return {
+        onBars() {
+            const bars = ctx.bars();
+            const t = bars.at(-1)?.time ?? 0;
+            // A new candle, older history, or at most every 15 s on live ticks.
+            if (t !== lastBarTime || Date.now() - lastRun > 15_000) draw();
+        },
+        onInputs(next: Readonly<Record<string, InputValue>>) {
+            inputs = next;
+            draw();
+        },
+        suspend() {
+            paused = true;
+        },
+        resume() {
+            paused = false;
+            draw();
+        },
+        stop() {
+            stopped = true;
+            window.clearInterval(timer);
+        },
+    };
+}
+
+export function registerLiquidationMaps(): void {
+    defineHeatmap({
+        type: LIQ_ESTIMATED,
+        title: 'Mapa de liquidaciones (estimado)',
+        shortTitle: 'Liquidaciones estimadas',
+        placement: 'behind',
+        inputs: [
+            { key: 'w10', title: '10x', type: 'int', defval: 30, min: 0, max: 100, group: 'Apalancamiento (peso de cada nivel, %)', inline: 'lev1' },
+            { key: 'w25', title: '25x', type: 'int', defval: 30, min: 0, max: 100, group: 'Apalancamiento (peso de cada nivel, %)', inline: 'lev1' },
+            { key: 'w50', title: '50x', type: 'int', defval: 25, min: 0, max: 100, group: 'Apalancamiento (peso de cada nivel, %)', inline: 'lev2' },
+            { key: 'w100', title: '100x', type: 'int', defval: 15, min: 0, max: 100, group: 'Apalancamiento (peso de cada nivel, %)', inline: 'lev2' },
+            { key: 'split', title: 'Reparto entre largos y cortos', type: 'string', defval: 'Según la vela', options: ['Según la vela', '50 / 50'], group: 'Modelo', tooltip: 'Según la vela: en una vela alcista el 60 % del interés nuevo se toma como largos; en una bajista, el 40 %.' },
+            { key: 'halfLife', title: 'Vida media de un nivel (días)', type: 'float', defval: 10, min: 0.5, max: 120, step: 0.5, group: 'Modelo', tooltip: 'Las posiciones también se cierran sin aparecer en el total: cada nivel pierde la mitad de su peso en este tiempo.' },
+            { key: 'palette', title: 'Colores', type: 'string', defval: 'Clásica', options: ['Clásica', 'Largos y cortos', 'Fuego'], group: 'Aspecto' },
+            { key: 'mark', title: 'Estilo', type: 'string', defval: 'Suave', options: ['Suave', 'Bloques', 'Elipses'], group: 'Aspecto' },
+            { key: 'hide', title: 'Ocultar lo más débil (%)', type: 'int', defval: 30, min: 0, max: 90, group: 'Aspecto' },
+            { key: 'profile', title: 'Perfil de liquidaciones a la derecha', type: 'bool', defval: true, group: 'Aspecto' },
+            { key: 'lines', title: 'Líneas en el mayor cúmulo arriba y abajo', type: 'bool', defval: true, group: 'Aspecto' },
+        ],
+        grid: { bucket: 'sum', aggregate: 'max', maxColumns: 30_000 },
+        view: (inputs) => viewOf(inputs),
+        source: start,
+    });
+
+    defineHeatmap({
+        type: LIQ_REAL,
+        title: 'Liquidaciones reales (Hyperliquid)',
+        shortTitle: 'Liquidaciones Hyperliquid',
+        placement: 'behind',
+        inputs: [
+            { key: 'palette', title: 'Colores', type: 'string', defval: 'Fuego', options: ['Fuego', 'Largos y cortos', 'Clásica'], group: 'Aspecto' },
+            { key: 'mark', title: 'Estilo', type: 'string', defval: 'Bloques', options: ['Bloques', 'Suave', 'Elipses'], group: 'Aspecto' },
+            { key: 'hide', title: 'Ocultar lo más débil (%)', type: 'int', defval: 30, min: 0, max: 90, group: 'Aspecto' },
+            { key: 'profile', title: 'Perfil de liquidaciones a la derecha', type: 'bool', defval: true, group: 'Aspecto' },
+            { key: 'lines', title: 'Líneas en el mayor cúmulo arriba y abajo', type: 'bool', defval: true, group: 'Aspecto' },
+        ],
+        grid: { bucket: 'sum', aggregate: 'max', maxColumns: 1000 },
+        view: (inputs) => viewOf(inputs, 'Liquidaciones reales', 'Fuego'),
+        source: startReal,
+    });
+}
+
+// ── Real levels: Hyperliquid snapshots published by the data job (server/hl-positions.ts) ──
+
+interface RealSnapshot {
+    t: number;
+    long: Array<[number, number]>;
+    short: Array<[number, number]>;
+}
+
+function startReal(ctx: HeatmapSourceContext) {
+    const coin = coinOf(ctx.symbol);
+    let inputs = ctx.inputs;
+    let stopped = false;
+    let snaps: RealSnapshot[] = [];
+    let coverage = 0;
+
+    const draw = (): void => {
+        if (stopped) return;
+        const bars = ctx.bars();
+        if (!bars.length || !snaps.length) {
+            ctx.setStatus('idle');
+            return;
+        }
+        const price = bars.at(-1)!.close;
+        ctx.grid.setRows({ step: niceStep(price) });
+        ctx.grid.set(
+            snaps.map((s, i) => {
+                // Only levels near the price: far ones (low leverage) would stretch the price scale.
+                const levels = [...s.long, ...s.short].filter(([lp]) => lp > price * (1 - REAL_WINDOW) && lp < price * (1 + REAL_WINDOW));
+                return { time: s.t, ...(i + 1 < snaps.length ? { end: snaps[i + 1]!.t } : {}), prices: levels.map((l) => l[0]), sizes: levels.map((l) => l[1]) };
+            }),
+        );
+        const last = snaps.at(-1)!;
+        const up = last.short.filter(([p]) => p > price).sort((a, b) => b[1] - a[1])[0];
+        const down = last.long.filter(([p]) => p < price).sort((a, b) => b[1] - a[1])[0];
+        const pct = (coverage * 100).toFixed(0);
+        ctx.emit({
+            title: `Liquidaciones reales (Hyperliquid) · ${pct} % del interés abierto`,
+            shortTitle: `Liquidaciones Hyperliquid · ${pct} % del OI`,
+            priceLines:
+                inputs.lines === false
+                    ? []
+                    : [
+                          ...(up ? [{ id: 'hl-up', paneId: '', price: up[0], color: '#ffb300', lineStyle: 'dashed' as const, width: 1, title: `Cortos ${usd.format(up[1])}` }] : []),
+                          ...(down ? [{ id: 'hl-down', paneId: '', price: down[0], color: '#f06292', lineStyle: 'dashed' as const, width: 1, title: `Largos ${usd.format(down[1])}` }] : []),
+                      ],
+        });
+        ctx.setStatus('idle');
+    };
+
+    const load = async (): Promise<void> => {
+        ctx.setStatus('loading');
+        try {
+            const res = await fetch(`${DATA}hl-liqhist-${coin}.json`, { cache: 'no-cache' });
+            if (res.ok) {
+                const body = (await res.json()) as { coverage?: number; snapshots?: RealSnapshot[] };
+                snaps = Array.isArray(body.snapshots) ? body.snapshots : [];
+                coverage = Number(body.coverage) || 0;
+            } else snaps = [];
+        } catch {
+            snaps = [];
+        }
+        draw();
+    };
+    void load();
+    const timer = window.setInterval(() => void load(), 30 * 60_000);
+    return {
+        onBars() {
+            /* the snapshots do not follow the candles; the price lines do on the next load */
+        },
+        onInputs(next: Readonly<Record<string, InputValue>>) {
+            inputs = next;
+            draw();
+        },
+        stop() {
+            stopped = true;
+            window.clearInterval(timer);
+        },
+    };
+}

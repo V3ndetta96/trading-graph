@@ -7,6 +7,7 @@ import { withThreeDay } from './market/three-day';
 import { withFuturesStream } from './market/binance-futures';
 import { MacroProvider } from './market/macro';
 import { DerivProvider } from './market/derivatives';
+import { registerLiquidationMaps } from './heatmaps/liquidations';
 import { APP_FORMATTERS } from './app/number-format';
 import { registerHistoryAutoload } from './market/history';
 import { registerLocale } from '@luxalgo/vela/plugin';
@@ -55,6 +56,7 @@ registerHistoryAutoload();
 registerMobileMenu();
 registerExchangeFilter();
 registerPages();
+registerLiquidationMaps();
 
 const mode = themeMode();
 document.documentElement.dataset.ocTheme = mode;

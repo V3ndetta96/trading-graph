@@ -1,0 +1,52 @@
+# Página «Liquidez»: mapas de liquidaciones
+
+Se abre desde **Página → Liquidez** (`?pagina=liquidez`). Arranca con BTCUSDT.P de Binance en
+1 hora, sin volumen y con el mapa estimado detrás de las velas. Los dos mapas están en
+**Indicadores → Liquidez** y sirven para cualquier gráfico de BTC, ETH o SOL.
+
+Un mapa de liquidaciones marca los precios donde se cerrarían a la fuerza muchas posiciones
+apalancadas. El precio suele ir a buscar esas zonas: al tocarlas, las liquidaciones empujan el
+movimiento y después muchas veces se agota. Las zonas brillantes **arriba** del precio son de
+cortos (si sube, se liquidan y compran); las de **abajo** son de largos.
+
+## Mapa de liquidaciones (estimado)
+
+Se calcula en el navegador, vela por vela, sin servidor:
+
+1. Cada aumento del interés abierto de Binance se toma como posiciones nuevas, abiertas al precio
+   típico de la vela (máximo + mínimo + cierre, dividido por 3) y repartidas entre las velas según su volumen.
+2. Se reparten entre largos y cortos (60/40 hacia el lado de la vela, o 50/50) y entre
+   apalancamientos de 10×, 25×, 50× y 100× (pesos 30/30/25/15, editables).
+3. Cada posición se liquida a `entrada × (1 ∓ 1/apalancamiento ± 0,5 %)` (margen de mantenimiento).
+4. Cuando una vela recorre un nivel, ese nivel se borra (ya se liquidó). Las bajas del interés
+   abierto cierran posiciones de todos los niveles por igual, y los niveles viejos se apagan con
+   una vida media de 10 días (editable).
+
+Es un modelo: muestra **dónde se acumuló apalancamiento**, no posiciones reales. Es el mismo
+enfoque de los mapas populares (Coinglass, Hyblock y similares).
+
+Ajustes: pesos de apalancamiento, ver largos y cortos por separado, vida media, colores
+(Clásica, Fuego, Largos y cortos), estilo (Suave, Bloques, Elipses), ocultar lo más débil, perfil a
+la derecha y las dos líneas del mayor cúmulo arriba y abajo.
+
+## Liquidaciones reales (Hyperliquid)
+
+En Hyperliquid las posiciones son públicas, cada una con su precio de liquidación. La tarea
+programada de GitHub Actions (cada 6 horas) hace esto:
+
+1. Lee el leaderboard público (unas 48 000 cuentas) y toma las 3000 de mayor valor.
+2. Pide las posiciones de cada una (`clearinghouseState`), a menos de la mitad del límite de la API.
+3. Suma el valor de las posiciones de BTC, ETH y SOL en su precio de liquidación, en tramos de
+   alrededor de 0,1 % del precio, separando largos y cortos.
+4. Publica `data/hl-liq-<MONEDA>.json` (última foto) y `data/hl-liqhist-<MONEDA>.json` (las
+   últimas 120 fotos, unos 30 días), que el gráfico dibuja como columnas.
+
+El título dice qué parte del interés abierto de Hyperliquid cubren esas cuentas. En la prueba
+del 19/12/2026, las 300 cuentas más grandes ya tenían el 13,7 % del interés abierto de BTC, y la
+cobertura crecía unos 4,5 puntos cada 100 cuentas. Las posiciones sin precio de liquidación (con
+margen de sobra) no aparecen. Solo se dibujan niveles a ±30 % del precio, para no estirar la escala.
+
+**Por qué no en vivo:** la API no da posiciones de muchas cuentas juntas (el pedido por lotes
+devuelve error 500) ni la lista de operaciones de todo el mercado, así que leer miles de cuentas
+toma varios minutos. Eso lo hace la tarea programada, no el navegador. Binance no publica
+posiciones, por eso su mapa solo puede ser estimado.

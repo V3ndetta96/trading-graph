@@ -1,13 +1,13 @@
 # Publica la app en GitHub Pages (rama gh-pages) junto con los datos diarios que lee el celular:
 # M2, tipos de cambio y minería de Bitcoin (scripts/build-data.ts). Corre al subir cambios a
-# main, una vez al día y a mano desde la pestaña Actions. No usa ningún servidor propio.
+# main, cada 6 horas y a mano desde la pestaña Actions. No usa ningún servidor propio.
 name: Publicar app y datos
 
 on:
   push:
     branches: [main]
   schedule:
-    - cron: '23 10 * * *' # todos los días, 07:23 en Argentina
+    - cron: '23 */6 * * *' # cada 6 horas: 03:23, 09:23, 15:23 y 21:23 en Argentina
   workflow_dispatch:
 
 permissions:
@@ -20,7 +20,7 @@ concurrency:
 jobs:
   publicar:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
 

@@ -24,7 +24,7 @@ const HL = 'https://api.hyperliquid.xyz/info';
 const FORCE_WS = 'wss://fstream.binance.com/market/ws';
 /** The published files: the app's own copy on the web and phone; the PC version reads the
  *  same files from the published site (GitHub Pages answers other origins). */
-const DATA = __STATIC_BUILD__ ? `${import.meta.env.BASE_URL}data/` : 'https://v3ndetta96.github.io/trading-graph/data/';
+export const DATA = __STATIC_BUILD__ ? `${import.meta.env.BASE_URL}data/` : 'https://v3ndetta96.github.io/trading-graph/data/';
 const TTL = 5 * MIN;
 const POLL = 60_000;
 
@@ -144,7 +144,8 @@ const hlNowLoad = (): Promise<void> =>
 
 // ── Series by field ─────────────────────────────────────────────────────────────────────
 
-async function oiBinance(coin: string, grid: Grid): Promise<Point[]> {
+/** Binance open interest in USD (published history + live), for the liquidation map. */
+export async function oiBinance(coin: string, grid: Grid): Promise<Point[]> {
     const [pub, live] = await Promise.all([published(coin, 'OI_BINANCE'), soft('Binance (interés abierto)', () => binanceStats('openInterestHist', 'sumOpenInterestValue', coin, grid))]);
     return merge(pub, live);
 }

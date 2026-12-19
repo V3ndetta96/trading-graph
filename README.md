@@ -80,6 +80,10 @@ ningún servidor propio.
   perpetuo y spot, y CVD de spot y de perpetuos. Largos/cortos y liquidaciones en vivo están en
   «Mis indicadores». Historia desde 2019–2021 con los archivos públicos de Binance; detalle en
   [docs/DERIVADOS.md](docs/DERIVADOS.md).
+- **Página «Liquidez»**: mapa de calor de liquidaciones detrás del precio. El estimado se calcula
+  en el navegador con el interés abierto de Binance y el apalancamiento típico; el real
+  (Hyperliquid) suma la liquidación de las posiciones abiertas de sus cuentas más grandes, con
+  una foto cada 6 horas. Detalle en [docs/LIQUIDEZ.md](docs/LIQUIDEZ.md).
 - **Herramientas de dibujo** de Vela: líneas, Fibonacci, patrones, mediciones, formas, texto,
   íconos, posiciones largas/cortas; imán, bloqueo, duplicar, deshacer/rehacer, ocultar, borrar todo.
 - **Indicadores**: los 108 nativos de Vela con buscador por nombre, siglas (RSI, MACD, VWAP…) y

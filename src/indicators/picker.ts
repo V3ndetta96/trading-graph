@@ -24,7 +24,10 @@ put('Volatilidad', ['average-true-range', 'historical-volatility', 'volatility-c
 put('Bandas y canales', ['bollinger-bands', 'keltner-channels', 'donchian-channels', 'moving-average-channel', 'standard-error-bands', 'ma-envelope']);
 put('Volumen', ['volume', 'vpvr', 'vwap', 'on-balance-volume', 'net-volume', 'accumulation-distribution', 'chaikin-money-flow', 'chaikin-oscillator', 'ease-of-movement', 'force-index', 'klinger-oscillator', 'money-flow-index', 'negative-volume-index', 'positive-volume-index', 'price-volume-trend', 'volume-oscillator', 'pvo', 'volume-flow-indicator', 'intraday-intensity']);
 
+put('Liquidez', ['tg.liq-estimado', 'tg.liq-hyperliquid']);
+
 const ACRONYMS: Record<string, string> = {
+    'tg.liq-estimado': 'mapa de calor liquidaciones heatmap liquidation map estimado', 'tg.liq-hyperliquid': 'mapa de calor liquidaciones reales Hyperliquid heatmap posiciones',
     sma: 'SMA MA simple', ema: 'EMA exponencial', rma: 'RMA SMMA Wilder', 'moving-average': 'MA media móvil WMA HMA VWMA DEMA TEMA ALMA KAMA LSMA',
     'average-true-range': 'ATR', 'commodity-channel-index': 'CCI', 'williams-percent-r': 'Williams %R WPR', 'on-balance-volume': 'OBV',
     'money-flow-index': 'MFI', 'accumulation-distribution': 'A/D AD acumulación', 'chaikin-money-flow': 'CMF', 'parabolic-sar': 'PSAR SAR',
@@ -48,7 +51,7 @@ const ALIASES: Array<{ key: string; type: string; title: string; category: strin
     { key: 'a:DMI', type: 'average-directional-index', title: 'DMI · Índice de movimiento direccional (+DI/−DI/ADX)', category: 'Tendencia', words: 'DMI directional movement +DI -DI ADX' },
 ];
 
-const CATEGORIES = ['Favoritos', 'Todos', 'Medias móviles', 'Tendencia', 'Momentum', 'Volatilidad', 'Bandas y canales', 'Volumen', 'Otros', 'Mis indicadores', 'Ejemplos', 'En el gráfico'];
+const CATEGORIES = ['Favoritos', 'Todos', 'Medias móviles', 'Tendencia', 'Momentum', 'Volatilidad', 'Bandas y canales', 'Volumen', 'Liquidez', 'Otros', 'Mis indicadores', 'Ejemplos', 'En el gráfico'];
 
 const favorites = (): Set<string> => new Set(load<string[]>('indicatorFavorites', ['n:rsi', 'n:macd', 'n:ema', 'n:bollinger-bands', 'n:volume', 'n:vwap']));
 
