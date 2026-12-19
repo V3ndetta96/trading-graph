@@ -63,9 +63,12 @@ if (missing.length) {
 // Derivatives history (Binance public files, Hyperliquid), updated from yesterday's copies.
 const deriv = await buildDerivatives(dir, (line) => console.log(line));
 
-// Real liquidation levels of Hyperliquid's largest accounts. A failure keeps the last snapshot.
+// Real liquidation levels of Hyperliquid's largest accounts (about 6 minutes). Only on the
+// scheduled and manual runs: a publish of app changes keeps the last snapshot, so it is quick.
+// A failure keeps the last snapshot too.
 try {
-    await buildHyperliquidLiquidations(dir, (line) => console.log(line));
+    if (process.env.GITHUB_EVENT_NAME === 'push') console.log('Hyperliquid: se mantiene la última foto (publicación de cambios)');
+    else await buildHyperliquidLiquidations(dir, (line) => console.log(line));
 } catch (err) {
     deriv.failed.push(`liquidaciones reales de Hyperliquid (${err instanceof Error ? err.message : String(err)})`);
 }

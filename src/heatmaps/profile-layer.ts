@@ -118,7 +118,8 @@ function paint(g: CanvasRenderingContext2D, a: RendererLayerArgs, p: LiqProfile)
     for (const { side, pts, total } of sides) {
         if (!pts.length) continue;
         const look = SIDE[side];
-        const xOf = (v: number): number => x0 + Math.pow(v / peak, 0.75) * width * 0.92;
+        // Linear: twice the money is twice as long.
+        const xOf = (v: number): number => x0 + (v / peak) * width * 0.92;
         // The mountain.
         const fill = g.createLinearGradient(x0, 0, x0 + width, 0);
         fill.addColorStop(0, look.fill[0]);
