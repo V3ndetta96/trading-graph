@@ -131,8 +131,15 @@ async function routes(ctx: BrowserContext, data: Awaited<ReturnType<typeof loadD
                     headers: H,
                 });
             }
-            // Funding: the app keeps the published history (the job reads the archive too).
-            if (u.pathname.endsWith('/fundingRate') || u.pathname.endsWith('/fundingInfo')) return route.fulfill({ json: [], headers: H });
+            // Funding: the archive only has whole months, so this month's comes from the run's
+            // «funding» input when given (Binance's own answer, taken where its API works);
+            // without it the app shows the published history.
+            if (u.pathname.endsWith('/fundingRate')) {
+                const start = Number(q.get('startTime') ?? 0);
+                const rows = data.funding.filter(([t]) => t >= start).slice(-Number(q.get('limit') ?? 100));
+                return route.fulfill({ json: rows.map(([t, r]) => ({ symbol: 'BTCUSDT', fundingTime: t, fundingRate: String(r) })), headers: H });
+            }
+            if (u.pathname.endsWith('/fundingInfo')) return route.fulfill({ json: [], headers: H });
             return route.abort();
         }
         if (u.host === 'api.hyperliquid.xyz') return route.continue();
@@ -157,7 +164,14 @@ async function loadData() {
         candles(UM, 'BTCUSDT', '1h', monthsAgo(3)),
         metrics(25),
     ]);
-    return { candles: { 'spot:1d': spot1d, 'spot:4h': spot4h, 'perp:4h': perp4h, 'perp:1h': perp1h } as Record<string, Row[]>, metrics: m };
+    let funding: Array<[number, number]> = [];
+    try {
+        funding = JSON.parse(process.env.FUNDING || '[]') as Array<[number, number]>;
+    } catch {
+        console.log('el valor «funding» no es JSON: se usa el historial publicado');
+    }
+    console.log(`funding de Binance de este mes: ${funding.length} valores`);
+    return { candles: { 'spot:1d': spot1d, 'spot:4h': spot4h, 'perp:4h': perp4h, 'perp:1h': perp1h } as Record<string, Row[]>, metrics: m, funding };
 }
 
 function serve(): Promise<ChildProcess> {

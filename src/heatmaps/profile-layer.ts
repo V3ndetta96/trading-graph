@@ -173,7 +173,7 @@ function paint(g: CanvasRenderingContext2D, a: RendererLayerArgs, p: LiqProfile)
                 // Beside the price: the total on the way up just above it, the one on the way down just below.
                 void endX;
                 void endY;
-                const tx = x0 + 6;
+                const tx = Math.max(4, Math.min(x0 + 6, W - tw - 8)); // whole, also on a narrow phone
                 const ty = Math.max(top + 12, Math.min(bottom - 6, yPrice + (side === 'shorts' ? -7 : 17)));
                 g.fillStyle = 'rgba(8, 10, 18, 0.7)';
                 g.fillRect(tx - 3, ty - 11, tw + 6, 15);

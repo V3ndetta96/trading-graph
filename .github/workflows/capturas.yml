@@ -6,6 +6,11 @@ name: Capturas del tutorial
 
 on:
   workflow_dispatch:
+    inputs:
+      funding:
+        description: 'Funding de BTCUSDT de este mes en Binance, [[tiempo, tasa], ...] (opcional: GitHub no llega a la API de Binance)'
+        required: false
+        default: '[]'
 
 permissions:
   contents: write
@@ -38,6 +43,8 @@ jobs:
 
       - name: Tomar las capturas
         run: node --experimental-strip-types --no-warnings scripts/capturas.ts capturas
+        env:
+          FUNDING: ${{ inputs.funding }}
 
       - uses: actions/upload-artifact@v4
         with:
