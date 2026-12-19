@@ -39,6 +39,26 @@ jobs:
           mkdir -p dist/data
           if git fetch --depth=1 origin gh-pages; then
             git archive FETCH_HEAD data | tar -x -C dist || echo "Todavía no había datos publicados."
+            # Los archivos de la versión anterior de la app se mantienen 2 días: una página
+            # guardada en caché (GitHub la guarda unos 10 minutos, el celular más) todavía los
+            # pide, y sin ellos la app quedaba trabada en la pantalla de carga.
+            mkdir -p /tmp/prev
+            git archive FETCH_HEAD assets | tar -x -C /tmp/prev || true
+            git archive FETCH_HEAD kept-assets.txt | tar -x -C /tmp/prev 2>/dev/null || true
+            now=$(date +%s)
+            : > dist/kept-assets.txt
+            for f in /tmp/prev/assets/*; do
+              [ -f "$f" ] || continue
+              name=$(basename "$f")
+              [ -e "dist/assets/$name" ] && continue
+              since=$(grep -m1 " $name\$" /tmp/prev/kept-assets.txt 2>/dev/null | cut -d' ' -f1)
+              since=${since:-$now}
+              if [ $((now - since)) -lt 172800 ]; then
+                cp "$f" dist/assets/
+                echo "$since $name" >> dist/kept-assets.txt
+              fi
+            done
+            echo "Archivos de versiones anteriores que se mantienen: $(wc -l < dist/kept-assets.txt)"
           fi
 
       - name: Descargar los datos del día
