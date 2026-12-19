@@ -12,11 +12,13 @@ Junta **Binance** (el mayor exchange centralizado) y **Hyperliquid** (el mayor d
 | Panel | Qué muestra | Cómo se lee |
 |---|---|---|
 | **Interés abierto agregado** | Contratos abiertos de Binance + Hyperliquid, en USD. Verde si sube, rojo si baja | Precio y OI suben: posiciones nuevas a favor de la suba. Precio sube y OI baja: cierre de cortos. Precio baja y OI sube: cortos nuevos. Los dos bajan: cierre de largos |
-| **Funding y basis** | Columnas: funding promedio de los dos exchanges, ponderado por interés abierto, en % cada 8 h. Línea azul: basis, cuánto más caro está el perpetuo que el spot, en % | 0,01 % es el neutro de Binance. Naranja: más que el neutro. Rojo: muy alto (0,03 % por defecto), exceso de largos apalancados. Verde: negativo, pagan los cortos |
+| **Funding y basis** | Columnas: funding promedio de los dos exchanges, ponderado por interés abierto, en % cada 8 h. El basis (línea azul) viene apagado: es unas diez veces más grande y aplastaría el funding; se enciende en la configuración o se agrega aparte | 0,01 % es el neutro de Binance. Naranja: más que el neutro. Rojo: muy alto (0,03 % por defecto), exceso de largos apalancados. Verde: negativo, pagan los cortos |
 | **CVD spot vs perpetuos** | Compras agresivas menos ventas agresivas, acumuladas, en USD, en spot (azul) y en perpetuos (naranja) de Binance | Importa la pendiente. Suba con el CVD de spot subiendo: compra con dinero real. Suba solo con el de perpetuos: la empuja el apalancamiento |
 
-En **Mis indicadores**, categoría «Derivados», hay dos más para agregar cuando haga falta:
+En **Mis indicadores**, categoría «Derivados», hay tres más para agregar cuando haga falta:
 
+- **Basis perpetuo − spot**: cuánto más caro o barato está el perpetuo que el spot, en %,
+  suavizado. Positivo y creciente: demanda apalancada de largos.
 - **Largos/cortos (Binance)**: cuentas con posición larga dividido por cuentas cortas. Cuenta
   cuentas, no dinero. Muy alto suele indicar un mercado cargado de largos minoristas.
 - **Liquidaciones en vivo (Binance)**: largos liquidados hacia abajo (rojo) y cortos hacia arriba

@@ -2,7 +2,7 @@
 // from any third-party script). Signals are illustrative technical examples only.
 import type { ScriptLanguage } from './scripts';
 import { PUELL_BANDS_SCRIPT } from '../pages/mining-scripts';
-import { LIQUIDATIONS_SCRIPT, LSR_SCRIPT } from '../pages/deriv-scripts';
+import { BASIS_SCRIPT, LIQUIDATIONS_SCRIPT, LSR_SCRIPT } from '../pages/deriv-scripts';
 
 export interface ExampleScript {
     key: string;
@@ -274,6 +274,14 @@ if goFlat
         source: PUELL_BANDS_SCRIPT,
     },
     {
+        key: 'basis',
+        name: 'Basis perpetuo − spot',
+        description: 'Diferencia entre el perpetuo y el spot de Binance, en %, suavizada.',
+        category: 'Derivados',
+        language: 'pine',
+        source: BASIS_SCRIPT,
+    },
+    {
         key: 'lsr',
         name: 'Largos/cortos (Binance)',
         description: 'Cuentas largas sobre cuentas cortas en los perpetuos de Binance, con zonas alta y baja.',
@@ -292,7 +300,7 @@ if goFlat
 ];
 
 /** Examples added after the first release: offered once to libraries that already exist. */
-export const LATER_EXAMPLES: readonly string[] = ['puell-bands', 'lsr', 'liquidations'];
+export const LATER_EXAMPLES: readonly string[] = ['puell-bands', 'basis', 'lsr', 'liquidations'];
 
 export const BLANK_PINE = `//@version=6
 indicator("Mi indicador", overlay=true)
