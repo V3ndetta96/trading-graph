@@ -29,6 +29,20 @@ Ajustes: pesos de apalancamiento, ver largos y cortos por separado, vida media, 
 (Clásica, Fuego, Largos y cortos), estilo (Suave, Bloques, Elipses), ocultar lo más débil, perfil a
 la derecha y las dos líneas del mayor cúmulo arriba y abajo.
 
+## Perfil a la derecha
+
+A la derecha de la última vela se dibuja el perfil del momento: cuánto se liquidaría en cada
+precio, como dos «montañas» (cortos arriba del precio, largos abajo). Las curvas verde y naranja
+son el acumulado desde el precio hacia afuera, es decir, cuánto se liquida en el camino hasta
+cada nivel. Los totales de lo visible aparecen junto al precio. Si no hay espacio libre después
+de la última vela, el perfil se pega al borde derecho y se dibuja más tenue. Se apaga con
+«Perfil de liquidaciones a la derecha».
+
+En temporalidades altas las filas son más anchas (0,12 % del precio en 1 h, 0,2 % en 4 h, 0,4 % en
+diario, 0,8 % en semanal) y cada nivel se reparte un poco sobre las filas vecinas, porque las
+posiciones reales se abren en un rango de precios y apalancamientos, no en cuatro niveles exactos.
+Sin esto, en diario el mapa se veía como rayas finas.
+
 ## Liquidaciones reales (Hyperliquid)
 
 En Hyperliquid las posiciones son públicas, cada una con su precio de liquidación. La tarea

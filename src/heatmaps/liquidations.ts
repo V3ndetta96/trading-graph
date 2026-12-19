@@ -14,6 +14,7 @@ import type { InputValue, OHLCV } from '@luxalgo/vela';
 import { defineHeatmap, type HeatmapColumn, type HeatmapPalette, type HeatmapSourceContext, type HeatmapView } from '@luxalgo/vela/plugin';
 import { DATA, oiBinance } from '../market/derivatives';
 import { gridOf, sampler } from '../market/macro';
+import { registerLiquidationProfile, setLiqProfile } from './profile-layer';
 
 export const LIQ_ESTIMATED = 'tg.liq-estimado';
 export const LIQ_REAL = 'tg.liq-hyperliquid';
@@ -80,7 +81,7 @@ function viewOf(inputs: Readonly<Record<string, InputValue>>, title = 'Liquidaci
         },
         opacity: 0.9,
         extendLast: true,
-        profile: inputs.profile === false ? false : { width: 0.14 },
+        profile: false, // drawn by profile-layer.ts instead
         colorbar: { position: 'top-right', title },
         hover: 'magnifier',
         format: formatUsd,
@@ -96,12 +97,36 @@ export function coinOf(symbol: string): string {
 }
 
 /** A row height of about 0.12 % of the price, rounded to 1, 2, 2.5 or 5 × 10^k. */
-function niceStep(price: number): number {
-    const raw = price * 0.0012;
+function niceStep(price: number, share = 0.0012): number {
+    const raw = price * share;
     const p = 10 ** Math.floor(Math.log10(raw));
     const m = raw / p;
     return (m < 1.5 ? 1 : m < 2.25 ? 2 : m < 3.5 ? 2.5 : m < 7.5 ? 5 : 10) * p;
 }
+
+/** Taller rows on longer candles: hairlines on a daily chart read as noise. */
+function stepFor(price: number, barMs: number): number {
+    const h = barMs / 3_600_000;
+    return niceStep(price, h <= 0.25 ? 0.0008 : h <= 1 ? 0.0012 : h <= 4 ? 0.002 : h <= 24 ? 0.004 : 0.008);
+}
+
+/** A bell over the neighbouring rows: positions open over a range of prices and leverages,
+ *  not at four exact levels, so each level is spread a little. */
+const KERNEL = (() => {
+    const sigma = 1.3;
+    const w = Array.from({ length: 9 }, (_, i) => Math.exp(-((i - 4) ** 2) / (2 * sigma * sigma)));
+    const t = w.reduce((a, b) => a + b, 0);
+    return w.map((x) => x / t);
+})();
+function smoothAt(a: Float64Array, r: number): number {
+    let v = 0;
+    for (let d = -4; d <= 4; d++) {
+        const x = a[r + d];
+        if (x) v += x * KERNEL[d + 4]!;
+    }
+    return v;
+}
+const smoothAll = (a: Float64Array): Float64Array => a.map((_, r) => smoothAt(a, r));
 
 interface MapState {
     columns: HeatmapColumn[];
@@ -116,7 +141,7 @@ function simulate(bars: readonly OHLCV[], oi: readonly [number, number][], barMs
     const n = bars.length;
     if (n < 3 || !oi.length) return null;
     const last = bars[n - 1]!.close;
-    const step = niceStep(last);
+    const step = stepFor(last, barMs);
     let lo = Infinity;
     let hi = -Infinity;
     for (const b of bars) {
@@ -193,13 +218,13 @@ function simulate(bars: readonly OHLCV[], oi: readonly [number, number][], barMs
         const values = new Float32Array(z - a + 1);
         let any = false;
         for (let r = a; r <= z; r++) {
-            const v = longs[r]! + shorts[r]!;
+            const v = smoothAt(longs, r) + smoothAt(shorts, r);
             values[r - a] = v > 0 ? v : NaN;
             if (v > 0) any = true;
         }
         if (any) columns.push({ time: b.time, end: b.time + barMs, values, from: (row0 + a) * step });
     }
-    return { columns, longs, shorts, row0, step };
+    return { columns, longs: smoothAll(longs), shorts: smoothAll(shorts), row0, step };
 }
 
 /** The strongest waiting level above and below the price, for the two price lines. */
@@ -244,6 +269,7 @@ function start(ctx: HeatmapSourceContext) {
         ctx.grid.setRows({ step: state.step });
         ctx.grid.set(state.columns);
         const price = bars.at(-1)!.close;
+        setLiqProfile(ctx.id, inputs.profile === false ? null : { row0: state.row0, step: state.step, longs: state.longs, shorts: state.shorts, price, lastTime: bars.at(-1)!.time });
         const s = strongest(state, price);
         const showLines = inputs.lines !== false;
         ctx.emit({
@@ -296,11 +322,13 @@ function start(ctx: HeatmapSourceContext) {
         stop() {
             stopped = true;
             window.clearInterval(timer);
+            setLiqProfile(ctx.id, null);
         },
     };
 }
 
 export function registerLiquidationMaps(): void {
+    registerLiquidationProfile();
     defineHeatmap({
         type: LIQ_ESTIMATED,
         title: 'Mapa de liquidaciones (estimado)',
@@ -366,7 +394,7 @@ function startReal(ctx: HeatmapSourceContext) {
             return;
         }
         const price = bars.at(-1)!.close;
-        const step = niceStep(price);
+        const step = stepFor(price, gridOf(ctx.timeframe).approx);
         ctx.grid.setRows({ step });
         const spread = Number(inputs.spread ?? 0.4) / 100;
         ctx.grid.set(
@@ -384,6 +412,21 @@ function startReal(ctx: HeatmapSourceContext) {
                     const w: number[] = [];
                     for (let d = -reach; d <= reach; d++) total += w[d + reach] = Math.exp(-((d * step) ** 2) / (2 * sigma * sigma));
                     for (let d = -reach; d <= reach; d++) rows.set(k0 + d, (rows.get(k0 + d) ?? 0) + (v * w[d + reach]!) / total);
+                }
+                if (i === snaps.length - 1) {
+                    // The newest snapshot, by side, for the profile at the right.
+                    const ks = [...rows.keys()];
+                    const r0 = Math.min(...ks);
+                    const len = Math.max(...ks) - r0 + 1;
+                    const longs = new Float64Array(len);
+                    const shorts = new Float64Array(len);
+                    for (const k of ks) {
+                        const v = rows.get(k)!;
+                        // Below the price it is longs, above it shorts (a position's liquidation is on its losing side).
+                        if (k * step < price) longs[k - r0] = v;
+                        else shorts[k - r0] = v;
+                    }
+                    setLiqProfile(ctx.id, inputs.profile === false ? null : { row0: r0, step, longs, shorts, price, lastTime: bars.at(-1)!.time });
                 }
                 const keys = [...rows.keys()];
                 return { time: s.t, ...(i + 1 < snaps.length ? { end: snaps[i + 1]!.t } : {}), prices: keys.map((k) => k * step), sizes: keys.map((k) => rows.get(k)!) };
@@ -433,6 +476,7 @@ function startReal(ctx: HeatmapSourceContext) {
         },
         stop() {
             stopped = true;
+            setLiqProfile(ctx.id, null);
             window.clearInterval(timer);
         },
     };
