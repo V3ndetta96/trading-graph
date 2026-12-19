@@ -107,11 +107,12 @@
 </head>
 <body>
 <header class="wrap bar">
-  <a class="brand" href="./?app"><img src="favicon.svg" alt="" width="30" height="30">Trading Graph</a>
+  <a class="brand" href="./?lang=es"><img src="favicon.svg" alt="" width="30" height="30">Trading Graph</a>
   <nav>
     <a class="hide-sm" href="guia.html">Cómo se leen</a>
     <a class="hide-sm" href="https://github.com/V3ndetta96/trading-graph">Código</a>
-    <a class="go small" href="./?app" data-open>Abrir</a>
+    <a href="welcome.html" lang="en" hreflang="en">English</a>
+    <a class="go small" href="./?lang=es" data-open>Abrir</a>
   </nav>
 </header>
 
@@ -122,7 +123,7 @@
       <p class="sub">Trading Graph es un gráfico de cripto gratuito con mapa de liquidaciones, el costo de producir
       Bitcoin y los derivados de Binance y Hyperliquid juntos. No pide cuenta y funciona en la compu y en el celular.</p>
       <div class="actions">
-        <a class="go" href="./?app" data-open>Abrir Trading Graph</a>
+        <a class="go" href="./?lang=es" data-open>Abrir Trading Graph</a>
         <a class="read" href="guia.html">Cómo se leen los indicadores</a>
       </div>
       <ul class="facts">
@@ -153,7 +154,7 @@
           <li><b>Perfil a la derecha:</b> cuánto hay en cada precio ahora y cuánto se liquida en el camino.</li>
           <li><b>Posiciones reales de Hyperliquid:</b> las 3000 cuentas más grandes, cada 6 horas.</li>
         </ul>
-        <a class="open" href="./?pagina=liquidez" data-open>Abrir Liquidez</a>
+        <a class="open" href="./?lang=es&amp;pagina=liquidez" data-open>Abrir Liquidez</a>
       </div>
       <figure>
         <picture>
@@ -173,7 +174,7 @@
           <li><b>Funding anual</b>, ponderado por el tamaño de cada exchange.</li>
           <li><b>CVD de spot y de perpetuos:</b> quién empuja el precio.</li>
         </ul>
-        <a class="open" href="./?pagina=derivados" data-open>Abrir Derivados</a>
+        <a class="open" href="./?lang=es&amp;pagina=derivados" data-open>Abrir Derivados</a>
       </div>
       <figure>
         <picture>
@@ -193,7 +194,7 @@
           <li><b>Etapas del ciclo</b> según el tiempo desde el halving.</li>
           <li><b>Hash Ribbons:</b> cuándo capitulan los mineros y cuándo se recuperan.</li>
         </ul>
-        <a class="open" href="./?pagina=ciclo-minero" data-open>Abrir Ciclo minero</a>
+        <a class="open" href="./?lang=es&amp;pagina=ciclo-minero" data-open>Abrir Ciclo minero</a>
       </div>
       <figure>
         <picture>
@@ -213,7 +214,7 @@
           <li><b>Stablecoins y liquidez global:</b> si entra o sale dinero.</li>
           <li><b>Alertas</b> cuando el precio cruza el costo, el funding se dispara o los mineros se recuperan.</li>
         </ul>
-        <a class="open" href="./?pagina=tablero" data-open>Abrir Tablero</a>
+        <a class="open" href="./?lang=es&amp;pagina=tablero" data-open>Abrir Tablero</a>
       </div>
       <figure>
         <picture>
@@ -247,7 +248,7 @@
 
   <section class="wrap final">
     <h2>Abrilo y mirá el mapa de hoy</h2>
-    <a class="go" href="./?app" data-open>Abrir Trading Graph</a>
+    <a class="go" href="./?lang=es" data-open>Abrir Trading Graph</a>
   </section>
 </main>
 
@@ -263,7 +264,7 @@
   // Whoever opens the app from here does not see this page again (index.html checks it).
   for (const a of document.querySelectorAll('[data-open]')) {
     a.addEventListener('click', () => {
-      try { localStorage.setItem('oc.welcomed', '1'); } catch (e) { /* the «?app» in the link is enough */ }
+      try { localStorage.setItem('oc.welcomed', '1'); } catch (e) { /* the «?lang» in the link is enough */ }
     });
   }
 </script>

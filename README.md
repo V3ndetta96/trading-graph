@@ -11,6 +11,9 @@ gráficos de LuxAlgo), **[PineTS](https://github.com/LuxAlgo/PineTS)** (ejecuci�
 JavaScript) y **Monaco** (el editor de VS Code). No es un producto de TradingView ni está afiliada a
 TradingView.
 
+**[English below](#english).** La app está en español y en inglés: toma el idioma del navegador, se
+cambia con el botón de idioma de la barra (🌐) y se puede fijar en la dirección con `?lang=es` o `?lang=en`.
+
 ## Inicio rápido (Windows)
 
 1. Instala **Node.js** en su versión LTS desde <https://nodejs.org> (mínimo 20.19 o 22.12; probado
@@ -161,7 +164,7 @@ Nada de esto es un consejo de inversión: son estimaciones para ordenar la infor
   dispara o se vuelve negativo, cambia la etapa o los mineros se recuperan.
 
 Las capturas se rehacen con la tarea manual **Capturas del tutorial** de GitHub Actions
-(`scripts/capturas.ts`), que las deja en la rama `capturas`.
+(`scripts/capturas.ts`), que las deja en la rama `capturas` (con el idioma `en`, en `capturas-en`).
 
 ## Pruebas automáticas
 
@@ -179,6 +182,73 @@ EMA y RSI se comparan con una implementación independiente, y el M2 de EE. UU. 
 
 El informe queda en `tests/.report/index.html`. Sin Chrome instalado: `npx playwright install chromium`
 y luego `set PW_CHANNEL=chromium` antes de `npm run test:e2e`.
+
+## English
+
+Trading Graph is a free, personal charting platform. It is based on the open-source project
+[Outliners Charts](https://github.com/outlinersclub-cpu/outliners-charts) (AGPL-3.0) and built on
+**[Vela](https://velacharts.dev)** (LuxAlgo's charting engine), **[PineTS](https://github.com/LuxAlgo/PineTS)**
+and **Monaco**. It runs in the browser and as an installable app on your phone, with no account and no
+API keys: live public market data from Binance, Coinbase and Hyperliquid, official macro data and Bitcoin
+mining data. It is not a TradingView product and is not affiliated with TradingView.
+
+**Open it:** <https://v3ndetta96.github.io/trading-graph/?lang=en>. The app follows your browser's
+language; switch it with the language button in the top bar (🌐) or with `?lang=en` / `?lang=es`.
+The welcome page is [public/welcome.html](public/welcome.html) and the full reading guide is
+[public/guide.html](public/guide.html) (also inside the app: **Page → How to read them**).
+
+To run it locally: install Node.js LTS, then `npm install` and `npm run dev`, and open <http://localhost:5173>.
+
+### Quick tutorial: how to read the pages
+
+Screenshots with real data from 2026-12-18. None of this is investment advice: the indicators are
+estimates that help organize information.
+
+#### Mining cycle: expensive or cheap compared with what it costs to produce?
+
+![Mining cycle page](public/guide/ciclo-minero-escritorio.jpg)
+
+- **Production cost**: the electricity cost of producing 1 BTC with the average fleet (red), with new
+  machines (yellow) and the difficulty floor (white). The price below the red line means miners at a loss,
+  a capitulation zone. On 12/18 BTC was at 45,742, 0.9× the cost of 51,062.
+- **Cycle stages**: the background color by months since the halving; «Capitulation» when the price is
+  below the cost. The table shows the stage, the days since the halving and the price / cost.
+- **Hash Ribbons** (bottom): the 30-day hashrate average below the 60-day one means miners are switching
+  machines off. The cross back up marks their recovery.
+
+#### Derivatives: how much leverage is there and on which side?
+
+![Derivatives page](public/guide/derivados-escritorio.jpg)
+
+- **Aggregated open interest** (Binance + Hyperliquid): it rises when leverage comes in; a sharp drop is a
+  flush, like the one on 12/4 (from ~9 B to ~7 B).
+- **Annual funding**: 10.95 % is neutral. Over 30 % means too many longs; negative, shorts are paying.
+- **Spot CVD (blue) and perpetual CVD (orange)**: who is pushing. In the 12/4 drop the perpetual one
+  collapsed with spot almost still: the selling came from derivatives.
+
+#### Liquidity: where are the liquidations?
+
+![Liquidity page](public/guide/liquidez-escritorio.jpg)
+
+- **Estimated map**: bright means a lot of money that would be liquidated at that price (shorts above,
+  longs below). The price tends to go for those zones, and the ones it already crossed are erased.
+- **Profile on the right**: the «mountains» are today's liquidity at each price. The green and orange lines
+  add up from the price outwards, with the totals next to the price.
+- **Real liquidations (Hyperliquid)**, in Indicators → Liquidity: the positions of the 3000 largest
+  accounts, with a snapshot every 6 hours.
+
+#### Dashboard: the daily reading
+
+![Dashboard page](public/guide/tablero-escritorio.jpg)
+
+- **Daily reading**: cost, stage, Hash Ribbons, funding, open interest, stablecoins and global liquidity in
+  one table, each with its reading in words.
+- **Stablecoin supply**: 30-day change (columns) and 7-day change (line). When it grows, money is coming into crypto.
+- **Global liquidity**: M2 of 21 economies + stablecoins, in trillions of USD.
+- **Alerts**: with the app open on the Dashboard, it notifies you when the price crosses the cost, funding
+  spikes or turns negative, the stage changes or miners recover.
+
+The technical documentation in `docs/` is in Spanish.
 
 ## Aviso
 

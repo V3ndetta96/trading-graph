@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b0f17">
+<meta name="description" content="Free crypto charts with a liquidation map, Bitcoin production cost and Binance and Hyperliquid derivatives together. No account, on desktop and on your phone.">
+<meta property="og:title" content="Trading Graph">
+<meta property="og:description" content="Free crypto charts with a liquidation map, Bitcoin production cost and Binance and Hyperliquid derivatives together.">
+<meta property="og:image" content="guide/liquidez-escritorio.jpg">
+<title>Trading Graph: free crypto charts with a liquidation map</title>
+<link rel="icon" href="favicon.svg">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+  /* Archivo (SIL Open Font License, fonts/OFL-Archivo.txt), served with the app: no third party. */
+  @font-face { font-family: 'Archivo TG'; font-style: normal; font-display: swap; font-weight: 100 900; font-stretch: 62% 125%;
+               src: url(fonts/archivo.woff2) format('woff2-variations'), url(fonts/archivo.woff2) format('woff2'); }
+  /* The page takes its colors from the app (ink, blue) and from the liquidation map's own
+     scale: violet → blue → teal → green → yellow, yellow being «the most money». */
+  :root {
+    --ink: #0b0f17; --ink-2: #111725; --line: #232a3d; --fg: #e8ebf3; --muted: #8a93ad; --link: #7fb0ff;
+    --m1: #341878; --m2: #3448be; --m3: #1f9e9a; --m4: #5fd068; --m5: #e4ef3c;
+    --scale: linear-gradient(90deg, #0b0f17 0%, var(--m1) 18%, var(--m2) 40%, var(--m3) 62%, var(--m4) 80%, var(--m5) 93%, #fffbd0 100%);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--ink); color: var(--fg); font: 400 17px/1.6 'Archivo TG', system-ui, sans-serif; font-variation-settings: "wdth" 100; }
+  a { color: var(--link); }
+  img { display: block; max-width: 100%; height: auto; }
+  :focus-visible { outline: 2px solid var(--m5); outline-offset: 3px; border-radius: 4px; }
+  .wrap { width: min(1180px, 100% - 40px); margin-inline: auto; }
+
+  /* Top bar */
+  .bar { display: flex; align-items: center; gap: 20px; padding: 18px 0; }
+  .brand { display: flex; align-items: center; gap: 10px; color: var(--fg); text-decoration: none; font-weight: 700; font-size: 18px; letter-spacing: 0.01em; }
+  .brand img { width: 30px; height: 30px; }
+  .bar nav { margin-left: auto; display: flex; gap: 22px; align-items: center; font-size: 15px; }
+  .bar nav a { color: var(--muted); text-decoration: none; }
+  .bar nav a:hover { color: var(--fg); }
+
+  /* Buttons */
+  .go { display: inline-block; padding: 14px 24px; border-radius: 6px; background: var(--m5); color: #10130a; font-weight: 700; font-size: 17px; text-decoration: none; }
+  .go:hover { background: #f1f86a; }
+  .go.small { padding: 8px 14px; font-size: 15px; }
+  .bar nav a.go { color: #10130a; }
+
+  /* Hero: the map itself */
+  .hero { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); grid-template-areas: "title shot" "body shot"; column-gap: 40px; align-items: center; padding: 36px 0 44px; }
+  .hero h1 { grid-area: title; align-self: end; }
+  .hero .body { grid-area: body; align-self: start; }
+  .hero .shot { grid-area: shot; }
+  h1 { margin: 0 0 18px; font-weight: 800; font-variation-settings: "wdth" 72; font-size: clamp(40px, 5.6vw, 72px); line-height: 0.98; letter-spacing: -0.01em; }
+  .hero p.sub { margin: 0 0 28px; font-size: 19px; color: #cfd5e4; max-width: 34em; }
+  .hero .actions { display: flex; flex-wrap: wrap; gap: 18px 24px; align-items: center; }
+  .hero .actions a.read { font-size: 16px; }
+  .hero .facts { margin: 26px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 15px; color: var(--muted); }
+  .hero .shot { margin-right: calc((100vw - min(1180px, 100vw - 40px)) / -2); }
+  .hero .shot img { border: 1px solid var(--line); border-right: 0; border-radius: 8px 0 0 8px; }
+
+  /* The map's color scale, as the divider under the hero */
+  .scale { padding: 0 0 8px; }
+  .scale .bar-c { height: 10px; border-radius: 2px; background: var(--scale); }
+  .scale .legend { display: flex; justify-content: space-between; font-size: 14px; color: var(--muted); margin-top: 8px; font-variant-numeric: tabular-nums; }
+
+  /* The four pages, as an annotated document: text left, screenshot right */
+  section.pages { padding: 40px 0 10px; }
+  .page { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 44px; padding: 52px 0; border-top: 1px solid var(--line); }
+  .page:first-child { border-top: 0; }
+  .page h2 { margin: 0 0 6px; font-weight: 800; font-variation-settings: "wdth" 75; font-size: clamp(28px, 3.2vw, 38px); line-height: 1.05; }
+  .page .q { margin: 0 0 16px; color: var(--muted); font-size: 17px; }
+  .page ul { margin: 0 0 18px; padding-left: 18px; }
+  .page li { margin: 6px 0; color: #cfd5e4; }
+  .page li b { color: var(--fg); font-weight: 600; }
+  .page .open { font-size: 16px; }
+  .page figure { margin: 0; }
+  .page figure img { border: 1px solid var(--line); border-radius: 8px; }
+  .page figcaption { font-size: 14px; color: var(--muted); margin-top: 8px; font-variant-numeric: tabular-nums; }
+
+  /* Everything else, plainly */
+  section.more, section.why { padding: 56px 0; border-top: 1px solid var(--line); }
+  h2.plain { margin: 0 0 18px; font-weight: 800; font-variation-settings: "wdth" 75; font-size: clamp(26px, 3vw, 34px); line-height: 1.1; }
+  .more ul { columns: 2; column-gap: 48px; margin: 0; padding-left: 18px; max-width: 900px; }
+  .more li { margin: 0 0 10px; break-inside: avoid; color: #cfd5e4; }
+  .why p { max-width: 42em; color: #cfd5e4; margin: 0 0 14px; }
+
+  .final { padding: 60px 0 70px; border-top: 1px solid var(--line); }
+  .final h2 { margin: 0 0 22px; font-weight: 800; font-variation-settings: "wdth" 72; font-size: clamp(32px, 4.4vw, 52px); line-height: 1; max-width: 16em; }
+
+  footer { padding: 28px 0 46px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
+  footer p { margin: 0 0 8px; max-width: 70em; }
+
+  @media (max-width: 900px) {
+    .hero { grid-template-columns: 1fr; grid-template-areas: "title" "shot" "body"; row-gap: 22px; padding-top: 18px; }
+    .hero .shot { margin-right: 0; }
+    .hero .shot img { border-right: 1px solid var(--line); border-radius: 8px; }
+    .page { grid-template-columns: 1fr; gap: 22px; padding: 40px 0; }
+    .more ul { columns: 1; }
+    .bar nav a.hide-sm { display: none; }
+  }
+  @media (max-width: 700px) {
+    /* On a phone, the phone screenshots, cut to the top of the screen */
+    .page figure img { max-height: 78vh; width: 100%; object-fit: cover; object-position: top; }
+    /* The hero keeps the wide screenshot, cut to the map and its profile, so it fits under the title */
+    .hero .shot img { height: 46vh; width: 100%; object-fit: cover; object-position: 78% 45%; }
+  }
+</style>
+</head>
+<body>
+<header class="wrap bar">
+  <a class="brand" href="./?lang=en"><img src="favicon.svg" alt="" width="30" height="30">Trading Graph</a>
+  <nav>
+    <a class="hide-sm" href="guide.html">How to read them</a>
+    <a class="hide-sm" href="https://github.com/V3ndetta96/trading-graph">Code</a>
+    <a href="bienvenida.html" lang="es" hreflang="es">Español</a>
+    <a class="go small" href="./?lang=en" data-open>Open</a>
+  </nav>
+</header>
+
+<main>
+  <section class="wrap hero">
+    <h1>See where leveraged traders will get liquidated</h1>
+    <div class="body">
+      <p class="sub">Trading Graph is a free crypto chart with a liquidation map, the cost of producing
+      Bitcoin and Binance and Hyperliquid derivatives together. No account needed, on desktop and on your phone.</p>
+      <div class="actions">
+        <a class="go" href="./?lang=en" data-open>Open Trading Graph</a>
+        <a class="read" href="guide.html">How to read the indicators</a>
+      </div>
+      <ul class="facts">
+        <li>Live prices from Binance and Hyperliquid</li>
+        <li>Installs as an app on your phone</li>
+        <li>Open source</li>
+      </ul>
+    </div>
+    <div class="shot">
+      <picture>
+        <img src="guide/liquidez-escritorio.jpg" width="1440" height="860" alt="BTC liquidation heatmap behind the candles, with the liquidation profile on the right">
+      </picture>
+    </div>
+  </section>
+
+  <div class="wrap scale" aria-hidden="true">
+    <div class="bar-c"></div>
+    <div class="legend"><span>little money to liquidate</span><span>a lot</span></div>
+  </div>
+
+  <section class="wrap pages">
+    <article class="page">
+      <div>
+        <h2>Liquidity</h2>
+        <p class="q">Where is the price's magnet?</p>
+        <ul>
+          <li><b>Liquidation map:</b> where leveraged positions would be closed by force, shorts above and longs below.</li>
+          <li><b>Profile on the right:</b> how much sits at each price now and how much gets liquidated on the way.</li>
+          <li><b>Real Hyperliquid positions:</b> the 3000 largest accounts, every 6 hours.</li>
+        </ul>
+        <a class="open" href="./?lang=en&amp;pagina=liquidez" data-open>Open Liquidity</a>
+      </div>
+      <figure>
+        <picture>
+          <source media="(max-width: 700px)" srcset="guide/liquidez-hyperliquid-celular.jpg">
+          <img src="guide/liquidez-hyperliquid-escritorio.jpg" width="1440" height="860" loading="lazy" alt="Real Hyperliquid liquidations by price, with the profile">
+        </picture>
+        <figcaption>December 18, 2026: on Hyperliquid, 452 M in longs against 225 M in shorts, with the biggest cluster near 33,900.</figcaption>
+      </figure>
+    </article>
+
+    <article class="page">
+      <div>
+        <h2>Derivatives</h2>
+        <p class="q">How much leverage is there and on which side?</p>
+        <ul>
+          <li><b>Open interest</b> of Binance and Hyperliquid added up.</li>
+          <li><b>Annual funding</b>, weighted by each exchange's size.</li>
+          <li><b>Spot and perpetual CVD:</b> who is pushing the price.</li>
+        </ul>
+        <a class="open" href="./?lang=en&amp;pagina=derivados" data-open>Open Derivatives</a>
+      </div>
+      <figure>
+        <picture>
+          <source media="(max-width: 700px)" srcset="guide/derivados-celular.jpg">
+          <img src="guide/derivados-escritorio.jpg" width="1440" height="860" loading="lazy" alt="Derivatives page with open interest, funding and CVD">
+        </picture>
+        <figcaption>The December 4 drop: open interest went from about 9 B to 7 B and the selling came from perpetuals.</figcaption>
+      </figure>
+    </article>
+
+    <article class="page">
+      <div>
+        <h2>Mining cycle</h2>
+        <p class="q">Is the price expensive or cheap compared with what it costs to produce?</p>
+        <ul>
+          <li><b>BTC production cost</b> with three models and their band.</li>
+          <li><b>Cycle stages</b> from the time since the halving.</li>
+          <li><b>Hash Ribbons:</b> when miners capitulate and when they recover.</li>
+        </ul>
+        <a class="open" href="./?lang=en&amp;pagina=ciclo-minero" data-open>Open Mining cycle</a>
+      </div>
+      <figure>
+        <picture>
+          <source media="(max-width: 700px)" srcset="guide/ciclo-minero-celular.jpg">
+          <img src="guide/ciclo-minero-escritorio.jpg" width="1440" height="860" loading="lazy" alt="Mining cycle page with the production cost over the price">
+        </picture>
+        <figcaption>December 18, 2026: BTC at 45,742, 0.9 times the average miner fleet's cost (51,062).</figcaption>
+      </figure>
+    </article>
+
+    <article class="page">
+      <div>
+        <h2>Dashboard</h2>
+        <p class="q">What does it all say today?</p>
+        <ul>
+          <li><b>The daily reading</b> in one table, each value with its reading in words.</li>
+          <li><b>Stablecoins and global liquidity:</b> whether money is coming in or leaving.</li>
+          <li><b>Alerts</b> when the price crosses the cost, funding spikes or miners recover.</li>
+        </ul>
+        <a class="open" href="./?lang=en&amp;pagina=tablero" data-open>Open Dashboard</a>
+      </div>
+      <figure>
+        <picture>
+          <source media="(max-width: 700px)" srcset="guide/tablero-celular.jpg">
+          <img src="guide/tablero-escritorio.jpg" width="1440" height="860" loading="lazy" alt="Dashboard page with the Daily reading table">
+        </picture>
+        <figcaption>The table, the daily map and the stablecoin and global liquidity panels.</figcaption>
+      </figure>
+    </article>
+  </section>
+
+  <section class="wrap more">
+    <h2 class="plain">And what you expect from a charting platform</h2>
+    <ul>
+      <li>Over a hundred indicators, with search and favorites.</li>
+      <li>Drawing tools: lines, Fibonacci, patterns, measurements and positions.</li>
+      <li>A Pine Script editor to write or paste your own indicators.</li>
+      <li>Bar Replay and a strategy tester.</li>
+      <li>Price alerts and a watchlist with live prices.</li>
+      <li>Macro data: M2 of 21 economies, exchange rates and Bitcoin mining.</li>
+    </ul>
+  </section>
+
+  <section class="wrap why">
+    <h2 class="plain">Why it is free</h2>
+    <p>There are no servers to pay for. Prices come straight from the exchanges to your browser, the daily data is
+    published once and read by everyone, and your setup is saved on your device: no accounts and none of your data
+    anywhere.</p>
+    <p>The code is open (AGPL-3.0 license): anyone can see how each indicator is calculated.</p>
+  </section>
+
+  <section class="wrap final">
+    <h2>Open it and look at today's map</h2>
+    <a class="go" href="./?lang=en" data-open>Open Trading Graph</a>
+  </section>
+</main>
+
+<footer class="wrap">
+  <p>The indicators are estimates that help organize information. Nothing Trading Graph shows is investment
+  advice. In the United States, Binance's live data is not available.</p>
+  <p>Based on <a href="https://github.com/outlinersclub-cpu/outliners-charts">Outliners Charts</a> (AGPL-3.0) and on
+  LuxAlgo's <a href="https://velacharts.dev">Vela</a> charting engine. Not affiliated with TradingView, Binance or Hyperliquid.
+  <a href="https://github.com/V3ndetta96/trading-graph">Source code</a>.</p>
+</footer>
+
+<script>
+  // Whoever opens the app from here does not see this page again (index.html checks it).
+  for (const a of document.querySelectorAll('[data-open]')) {
+    a.addEventListener('click', () => {
+      try { localStorage.setItem('oc.welcomed', '1'); } catch (e) { /* the «?lang» in the link is enough */ }
+    });
+  }
+</script>
+</body>
+</html>

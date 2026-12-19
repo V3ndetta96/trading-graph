@@ -12,7 +12,7 @@ on:
         required: false
         default: '[]'
       idioma:
-        description: 'Idioma de la app en las capturas (es o en). En inglés quedan en la rama «capturas-en».'
+        description: 'Idioma de la app en las capturas: es, en (quedan en la rama «capturas-en») o cambio (prueba el paso de español a inglés, rama «capturas-cambio»)'
         required: false
         default: 'es'
 
@@ -59,7 +59,7 @@ jobs:
       - name: Dejar las capturas en la rama «capturas»
         run: |
           cd capturas
-          rama=$([ "${{ inputs.idioma }}" = en ] && echo capturas-en || echo capturas)
+          rama=capturas; [ "${{ inputs.idioma }}" = en ] && rama=capturas-en; [ "${{ inputs.idioma }}" = cambio ] && rama=capturas-cambio
           git init -q -b "$rama"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

@@ -294,9 +294,46 @@ const VIEWS = [
     { tag: 'celular', options: { ...devices['Pixel 7'] } },
 ];
 
+/** CAPTURE_LANG=cambio: opens each page in Spanish, then the same browser in English, and
+ *  reports the indicators before and after (each page script must move to English in place,
+ *  without duplicates), and the library examples' names. Takes a screenshot after the switch. */
+async function switchTest(data: Awaited<ReturnType<typeof loadData>>): Promise<void> {
+    const server = await serve();
+    const browser = await chromium.launch();
+    const titles = (p: Page) =>
+        p.evaluate(() => {
+            const ws = (window as unknown as { __ws: { chart: { indicators(): Array<{ title: string; source?: string; nativeType?: string }> } } }).__ws;
+            return ws.chart.indicators().map((h) => (h.source ? (/^(?:indicator|strategy)\("([^"]+)"/m.exec(h.source)?.[1] ?? h.title) : h.nativeType ?? h.title));
+        });
+    try {
+        const ctx = await browser.newContext({ viewport: { width: 1440, height: 860 }, locale: 'es-AR', timezoneId: 'America/Argentina/Buenos_Aires' });
+        await routes(ctx, data);
+        const p = await ctx.newPage();
+        p.on('pageerror', (e) => console.log(`  error en la página: ${e.message}`));
+        for (const page of ['ciclo-minero', 'derivados', 'tablero']) {
+            await p.goto(`${APP}?lang=es&pagina=${page}`);
+            await p.waitForTimeout(30_000);
+            const before = await titles(p);
+            await p.goto(`${APP}?lang=en&pagina=${page}`);
+            await p.waitForTimeout(35_000); // the upgrade waits for the restore (4 s) and reruns each script
+            const after = await titles(p);
+            const dup = after.length !== new Set(after).size;
+            console.log(`cambio ${page}:\n  antes:   ${before.join(' | ')}\n  después: ${after.join(' | ')}${dup ? '\n  ¡DUPLICADOS!' : ''}`);
+            await p.screenshot({ path: join(OUT, `cambio-${page}.jpg`), type: 'jpeg', quality: 80 });
+        }
+        const lib = await p.evaluate(() => JSON.parse(localStorage.getItem('oc.library') ?? '[]').map((s: { name: string }) => s.name));
+        console.log(`biblioteca: ${lib.join(' | ')}`);
+        await ctx.close();
+    } finally {
+        await browser.close();
+        server.kill();
+    }
+}
+
 async function main(): Promise<void> {
     await mkdir(OUT, { recursive: true });
     const data = await loadData();
+    if (process.env.CAPTURE_LANG === 'cambio') return switchTest(data);
     const server = await serve();
     const browser = await chromium.launch();
     try {
