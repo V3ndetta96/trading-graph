@@ -52,9 +52,19 @@ function points(a: RendererLayerArgs, p: LiqProfile, side: 'longs' | 'shorts', t
         const b = Math.round(y / 2);
         buckets.set(b, Math.max(buckets.get(b) ?? 0, v));
     }
-    const pts = [...buckets.entries()].map(([b, v]) => ({ y: b * 2, v }));
+    const raw = [...buckets.entries()].map(([b, v]) => ({ y: b * 2, v }));
     // From the price outwards: shorts upwards (y falling), longs downwards (y rising).
-    pts.sort((x, y) => (side === 'shorts' ? y.y - x.y : x.y - y.y));
+    raw.sort((x, y) => (side === 'shorts' ? y.y - x.y : x.y - y.y));
+    // A short moving average (about 10 px) so the outline reads as a mountain, not as spikes.
+    const pts = raw.map((q, i) => {
+        let sum = 0;
+        let n = 0;
+        for (let j = Math.max(0, i - 2); j <= Math.min(raw.length - 1, i + 2); j++) {
+            sum += raw[j]!.v;
+            n++;
+        }
+        return { y: q.y, v: sum / n };
+    });
     totals.sort((x, y) => (side === 'shorts' ? y[0] - x[0] : x[0] - y[0]));
     let run = 0;
     const total = totals.map(([, v]) => (run += v));
@@ -188,8 +198,8 @@ export function registerLiquidationProfile(): void {
                     if (!g) return;
                     g.setTransform(1, 0, 0, 1, 0, 0);
                     g.clearRect(0, 0, canvas.width, canvas.height);
-                    const ratio = canvas.width / Math.max(1, a.coords.width);
-                    g.setTransform(ratio, 0, 0, ratio, 0, 0);
+                    const dpr = a.coords.dpr || 1;
+                    g.setTransform(dpr, 0, 0, dpr, 0, 0);
                     for (const p of profiles.values()) paint(g, a, p);
                 },
             };

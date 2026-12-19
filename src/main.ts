@@ -7,7 +7,7 @@ import { withThreeDay } from './market/three-day';
 import { withFuturesStream } from './market/binance-futures';
 import { MacroProvider } from './market/macro';
 import { DerivProvider } from './market/derivatives';
-import { registerLiquidationMaps } from './heatmaps/liquidations';
+import { registerLiquidationMaps, setLiquidityChart } from './heatmaps/liquidations';
 import { APP_FORMATTERS } from './app/number-format';
 import { registerHistoryAutoload } from './market/history';
 import { registerLocale } from '@luxalgo/vela/plugin';
@@ -129,3 +129,4 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
 }
 
 (window as unknown as { __ws: VelaWorkspace }).__ws = ws;
+setLiquidityChart(() => ws.chart);

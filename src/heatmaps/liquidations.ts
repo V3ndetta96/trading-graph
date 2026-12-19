@@ -17,6 +17,25 @@ import { gridOf, sampler } from '../market/macro';
 import { registerLiquidationProfile, setLiqProfile } from './profile-layer';
 
 export const LIQ_ESTIMATED = 'tg.liq-estimado';
+
+/** The chart, to leave room for the profile after the newest candle (see makeRoom). */
+interface ChartView {
+    getVisibleRange(): { from: number; to: number } | null;
+    panBy(fraction: number): unknown;
+}
+let chartView: (() => ChartView | null) | null = null;
+export function setLiquidityChart(get: () => ChartView | null): void {
+    chartView = get;
+}
+/** Once per heatmap start: when the newest candle sits at the right edge, pan forward so the
+ *  profile has the empty space after it, as when one drags the chart to the left. */
+function makeRoom(lastTime: number, barMs: number): void {
+    const chart = chartView?.();
+    const r = chart?.getVisibleRange();
+    if (!chart || !r) return;
+    const span = r.to - r.from;
+    if (span > 0 && lastTime + barMs >= r.to - span * 0.12) chart.panBy(0.28);
+}
 export const LIQ_REAL = 'tg.liq-hyperliquid';
 const REAL_WINDOW = 0.3;
 
@@ -82,7 +101,8 @@ function viewOf(inputs: Readonly<Record<string, InputValue>>, title = 'Liquidaci
         opacity: 0.9,
         extendLast: true,
         profile: false, // drawn by profile-layer.ts instead
-        colorbar: { position: 'top-right', title },
+        // On a phone the color bar would sit over the profile.
+        colorbar: typeof window !== 'undefined' && window.innerWidth < 700 ? false : { position: 'top-right', title },
         hover: 'magnifier',
         format: formatUsd,
     };
@@ -252,6 +272,7 @@ function start(ctx: HeatmapSourceContext) {
     let timer = 0;
     let oi: [number, number][] = [];
     let warned = false;
+    let roomMade = false;
 
     const draw = (): void => {
         if (stopped) return;
@@ -270,6 +291,10 @@ function start(ctx: HeatmapSourceContext) {
         ctx.grid.set(state.columns);
         const price = bars.at(-1)!.close;
         setLiqProfile(ctx.id, inputs.profile === false ? null : { row0: state.row0, step: state.step, longs: state.longs, shorts: state.shorts, price, lastTime: bars.at(-1)!.time });
+        if (!roomMade && inputs.profile !== false) {
+            roomMade = true;
+            window.setTimeout(() => makeRoom(bars.at(-1)!.time, grid.approx), 300);
+        }
         const s = strongest(state, price);
         const showLines = inputs.lines !== false;
         ctx.emit({
@@ -385,6 +410,7 @@ function startReal(ctx: HeatmapSourceContext) {
     let stopped = false;
     let snaps: RealSnapshot[] = [];
     let coverage = 0;
+    let roomMade = false;
 
     const draw = (): void => {
         if (stopped) return;
@@ -427,6 +453,10 @@ function startReal(ctx: HeatmapSourceContext) {
                         else shorts[k - r0] = v;
                     }
                     setLiqProfile(ctx.id, inputs.profile === false ? null : { row0: r0, step, longs, shorts, price, lastTime: bars.at(-1)!.time });
+                    if (!roomMade && inputs.profile !== false) {
+                        roomMade = true;
+                        window.setTimeout(() => makeRoom(bars.at(-1)!.time, gridOf(ctx.timeframe).approx), 300);
+                    }
                 }
                 const keys = [...rows.keys()];
                 return { time: s.t, ...(i + 1 < snaps.length ? { end: snaps[i + 1]!.t } : {}), prices: keys.map((k) => k * step), sizes: keys.map((k) => rows.get(k)!) };
