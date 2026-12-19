@@ -16,7 +16,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install -q piper-tts
+      - run: pip install -q piper-tts && sudo apt-get install -y -qq ffmpeg > /dev/null
       - name: Generar muestras
         run: |
           mkdir voces && cd voces
@@ -27,7 +27,9 @@ jobs:
             curl -sfL -o $n.onnx $base.onnx && curl -sfL -o $n.onnx.json $base.onnx.json || { echo "falta $n"; continue; }
             curl -sfL -o $n.MODEL_CARD "$(dirname $base)/MODEL_CARD" || true
             echo "$TEXTO" | python -m piper -m $n.onnx -f $n.wav
-            ffmpeg -v error -y -i $n.wav -b:a 96k $n.mp3 && rm $n.wav $n.onnx
+            echo "Prueba con cifras: cerró en 45716 dólares, 3,1 por ciento arriba, y el funding está en 6,6 por ciento anual." | python -m piper -m $n.onnx -f $n-cifras.wav
+            ffmpeg -v error -y -i $n.wav -b:a 96k $n.mp3 && ffmpeg -v error -y -i $n-cifras.wav -b:a 96k $n-cifras.mp3
+            rm -f $n.wav $n-cifras.wav $n.onnx
           done
           ls -la
       - name: Dejar las muestras en la rama «voces»
