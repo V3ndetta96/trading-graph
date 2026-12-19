@@ -168,6 +168,7 @@ kwhPrice = input.float(0.05, "Precio de la electricidad (USD/kWh)", minval = 0.0
 nowEff   = input.float(20.0, "Eficiencia media actual de la flota (J/TH)", minval = 5.0, step = 0.5)
 showBg    = input.bool(true, "Colorear el fondo por etapa")
 showTable = input.bool(true, "Mostrar el cuadro de la etapa actual")
+tablePos  = input.string("Abajo a la derecha", "Ubicación del cuadro", options = ["Arriba a la derecha", "Abajo a la derecha", "Abajo a la izquierda"])
 
 ${BARS_PER_DAY}
 
@@ -192,7 +193,7 @@ bgcolor(showBg and stage > 0 ? color.new(stageColor, 90) : na, title = "Etapa")
 plot(stage, "Etapa (1 expansión · 2 techo · 3 bajista · 4 acumulación · 5 capitulación)", display = display.data_window)
 plot(close / cost, "Precio / costo", display = display.data_window)
 
-var table box = table.new(position.top_right, 2, 4, bgcolor = color.new(#0B0F17, 15), border_width = 1, border_color = color.new(#9AA4B2, 70))
+var table box = table.new(tablePos == "Arriba a la derecha" ? position.top_right : tablePos == "Abajo a la izquierda" ? position.bottom_left : position.bottom_right, 2, 4, bgcolor = #0B0F17, border_width = 1, border_color = color.new(#9AA4B2, 70))
 if showTable and barstate.islast
     table.cell(box, 0, 0, "Etapa", text_color = #9AA4B2, text_size = size.tiny)
     table.cell(box, 1, 0, stageName, text_color = stageColor, text_size = size.tiny)

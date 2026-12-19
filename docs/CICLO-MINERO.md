@@ -56,7 +56,7 @@ Colorea el fondo según los meses desde el último halving, con el ritmo de los 
 | Precio debajo del costo eléctrico de la flota | Capitulación (tiene prioridad) | violeta |
 
 Halvings: 28/11/2012, 9/7/2016, 11/5/2020 y 20/4/2024; el próximo se estima para abril de 2028.
-Un cuadro arriba a la derecha muestra la etapa actual, los días desde el halving, los días que
+Un cuadro (abajo a la derecha; la ubicación se cambia en la configuración) muestra la etapa actual, los días desde el halving, los días que
 faltan para el próximo y la relación precio/costo. Es una lectura de lo que pasó en ciclos
 anteriores, no una predicción.
 
