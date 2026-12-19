@@ -1,6 +1,7 @@
 // Original example scripts shipped with the app (written for Trading Graph; not copied
 // from any third-party script). Signals are illustrative technical examples only.
 import type { ScriptLanguage } from './scripts';
+import { PUELL_BANDS_SCRIPT } from '../pages/mining-scripts';
 
 export interface ExampleScript {
     key: string;
@@ -263,7 +264,18 @@ if goFlat
 }
 `,
     },
+    {
+        key: 'puell-bands',
+        name: 'Bandas de Puell',
+        description: 'Precios a los que el múltiplo de Puell valdría 0,5 y 1 (y 4, apagada por defecto): zonas donde los mineros cobran muy poco o mucho. Datos de minería diarios (MINING:SUBSIDY).',
+        category: 'Ciclo minero',
+        language: 'pine',
+        source: PUELL_BANDS_SCRIPT,
+    },
 ];
+
+/** Examples added after the first release: offered once to libraries that already exist. */
+export const LATER_EXAMPLES: readonly string[] = ['puell-bands'];
 
 export const BLANK_PINE = `//@version=6
 indicator("Mi indicador", overlay=true)

@@ -20,7 +20,7 @@ import { registerMobileMenu } from './app/mobile-menu';
 import { withParallelHistory } from './market/coinbase-fast';
 import { withValidHistoryStart } from './market/hyperliquid-start';
 import { registerExchangeFilter } from './market/exchange-filter';
-import { currentPage, isFirstOpen, pageStorageKey, registerPages, setUpFirstOpen } from './pages/pages';
+import { currentPage, isFirstOpen, pageStorageKey, registerPages, retireOldScripts, setUpFirstOpen } from './pages/pages';
 import { THEME_IDS, registerThemeActions, registerThemes, themeMode } from './app/theme';
 import { registerAlerts } from './alerts/alerts';
 import { registerIndicatorPicker } from './indicators/picker';
@@ -112,6 +112,7 @@ if (bootNotice) ws.toast(bootNotice.message, bootNotice.kind, 6000);
 
 void ws.chart.ready().then(() => document.getElementById('oc-splash')?.remove());
 if (firstOpen) void setUpFirstOpen(ws, page);
+else void retireOldScripts(ws, page);
 
 // Installable app (PWA): the service worker only caches the app's own files. Not in
 // development (npm run dev), where it would serve stale code.

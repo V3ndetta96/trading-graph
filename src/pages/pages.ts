@@ -6,9 +6,9 @@
 import type { VelaWorkspace } from '@luxalgo/vela/workspace';
 import { registerWidgetAction, type WidgetContext } from '@luxalgo/vela/plugin';
 import { Dialog } from '@luxalgo/vela/ui';
-import { WORKSPACE_KEY } from '../app/storage';
+import { load, save, WORKSPACE_KEY } from '../app/storage';
 import { h } from '../app/ui';
-import { addScript, persistSoon } from '../pine/scripts';
+import { addScript, appScripts, parseMeta, persistSoon } from '../pine/scripts';
 import { MINING_PAGE_SCRIPTS } from './mining-scripts';
 
 export interface PageSpec {
@@ -24,7 +24,7 @@ export const PAGES: readonly PageSpec[] = [
     {
         id: 'ciclo-minero',
         title: 'Ciclo minero',
-        description: 'Costo de producción de BTC sobre el precio, etapas del ciclo, Hash Ribbons y múltiplo de Puell.',
+        description: 'Costo de producción de BTC sobre el precio, etapas del ciclo y Hash Ribbons.',
         initial: { symbol: 'BINANCE:BTCUSDT', timeframe: 'D', logScale: true, scripts: MINING_PAGE_SCRIPTS },
     },
 ];
@@ -69,6 +69,33 @@ export async function setUpFirstOpen(ws: VelaWorkspace, page: PageSpec): Promise
         if (!res.ok) ws.toast(`No se pudo agregar un indicador de la página: ${res.error}`, 'error', 8000);
     }
     persistSoon(ws.context()); // saved now, not only when the app closes
+}
+
+/** Indicators a page shipped with and no longer has, by title: removed once from a page that
+ *  was already opened (the user can add them back from «Mis indicadores»). */
+const RETIRED: Record<string, readonly string[]> = {
+    'ciclo-minero': ['Ingreso de los mineros (múltiplo de Puell)'],
+};
+
+export async function retireOldScripts(ws: VelaWorkspace, page: PageSpec): Promise<void> {
+    const titles = RETIRED[page.id];
+    if (!titles) return;
+    const done = new Set(load<string[]>('pageRetired', []));
+    const pending = titles.filter((t) => !done.has(`${page.id}:${t}`));
+    if (!pending.length) return;
+    await ws.chart.ready();
+    // Saved scripts are restored a moment after the chart is ready.
+    await new Promise((resolve) => setTimeout(resolve, 4000));
+    let removed = false;
+    for (const handle of appScripts(ws.chart)) {
+        if (pending.includes(parseMeta(handle.source!).title)) {
+            handle.remove();
+            removed = true;
+        }
+    }
+    for (const t of pending) done.add(`${page.id}:${t}`);
+    save('pageRetired', [...done]);
+    if (removed) persistSoon(ws.context());
 }
 
 function pagesDialog(ctx: WidgetContext): void {

@@ -129,32 +129,33 @@ bgcolor(capitulation ? color.new(#F6465D, 92) : na, title = "Capitulación")
 plotshape(buy, "Señal de compra", shape.labelup, location.bottom, color = #2EBD85, text = "Compra", textcolor = color.white)
 `;
 
-export const PUELL_SCRIPT = `//@version=6
-indicator("Ingreso de los mineros (múltiplo de Puell)", overlay = false)
-// Múltiplo de Puell: lo que ganan los mineros por día con la emisión nueva (subsidio × bloques ×
-// precio) dividido por su media de 365 días. Bajo: los mineros cobran poco y suelen vender
-// menos o capitular (zonas de compra históricas). Alto: cobran mucho y suelen vender.
+export const PUELL_BANDS_SCRIPT = `//@version=6
+indicator("Bandas de Puell", overlay = true)
+// Múltiplo de Puell llevado al precio: a qué precio la emisión diaria de los mineros (subsidio ×
+// 144 bloques × precio) valdría 0,5, 1 o 4 veces su media de 365 días. Debajo de la banda baja
+// los mineros cobran muy poco (históricamente, zonas de piso); encima de la alta cobran mucho y
+// suelen vender. En los últimos ciclos el múltiplo llega cada vez menos alto en los techos.
+// Datos: MINING:SUBSIDY (mempool.space).
 
-lowZone  = input.float(0.5, "Zona baja", step = 0.1)
-highZone = input.float(4.0, "Zona alta", step = 0.1)
+lowZone  = input.float(0.5, "Banda baja (múltiplo)", step = 0.1)
+highZone = input.float(4.0, "Banda alta (múltiplo)", step = 0.1)
+showMid  = input.bool(true, "Mostrar la media (múltiplo 1)")
+// Apagada por defecto: casi no se alcanza en los últimos ciclos y estira la escala del precio.
+showHigh = input.bool(false, "Mostrar la banda alta")
 
 ${BARS_PER_DAY}
 
 subsidy = request.security("MINING:SUBSIDY", timeframe.period, close)
-reward  = request.security("MINING:REWARD", timeframe.period, close)
-// Un bloque cada 10 minutos en promedio: 144 por día.
 issuanceUsd = subsidy * 144 * close
-revenueUsd  = reward * 144 * close
 avgIssuance = ta.sma(issuanceUsd, barsFor(365))
+// Precio al que el múltiplo valdría «m»: m × media / (subsidio × 144).
+priceAt(m) => m * avgIssuance / (subsidy * 144)
 puell = issuanceUsd / avgIssuance
 
-plot(puell, "Múltiplo de Puell", color = puell < lowZone ? #2EBD85 : puell > highZone ? #F6465D : #60A5FA, linewidth = 2)
-hline(1.0, "Media", color = color.new(#9AA4B2, 40), linestyle = hline.style_dotted)
-hline(lowZone, "Zona baja", color = color.new(#2EBD85, 30), linestyle = hline.style_dashed)
-hline(highZone, "Zona alta", color = color.new(#F6465D, 30), linestyle = hline.style_dashed)
-bgcolor(puell < lowZone ? color.new(#2EBD85, 90) : puell > highZone ? color.new(#F6465D, 90) : na, title = "Zonas")
-plot(revenueUsd, "Ingreso diario de los mineros (USD)", display = display.data_window)
-plot(issuanceUsd, "Emisión diaria (USD)", display = display.data_window)
+plot(priceAt(lowZone), "Banda baja", color = #2EBD85, linewidth = 2)
+plot(showMid ? priceAt(1.0) : na, "Media (múltiplo 1)", color = color.new(#9AA4B2, 30), linewidth = 1, style = plot.style_linebr)
+plot(showHigh ? priceAt(highZone) : na, "Banda alta", color = #F6465D, linewidth = 2)
+plot(puell, "Múltiplo de Puell", display = display.data_window)
 `;
 
 export const STAGES_SCRIPT = `//@version=6
@@ -210,5 +211,4 @@ export const MINING_PAGE_SCRIPTS: readonly { key: string; source: string }[] = [
     { key: 'costo', source: COST_SCRIPT },
     { key: 'etapas', source: STAGES_SCRIPT },
     { key: 'ribbons', source: RIBBONS_SCRIPT },
-    { key: 'puell', source: PUELL_SCRIPT },
 ];

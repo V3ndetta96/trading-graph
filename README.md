@@ -74,7 +74,7 @@ ningún servidor propio.
   `request.security`.
 - **Página «Ciclo minero»** (botón **Páginas**): un gráfico aparte, con su propia configuración, con
   el costo de producción de BTC sobre el precio (tres modelos y su franja), las etapas del ciclo
-  según el halving, Hash Ribbons y el múltiplo de Puell. Detalle y supuestos en
+  según el halving y Hash Ribbons. Las bandas de Puell están en «Mis indicadores». Detalle y supuestos en
   [docs/CICLO-MINERO.md](docs/CICLO-MINERO.md).
 - **Herramientas de dibujo** de Vela: líneas, Fibonacci, patrones, mediciones, formas, texto,
   íconos, posiciones largas/cortas; imán, bloqueo, duplicar, deshacer/rehacer, ocultar, borrar todo.

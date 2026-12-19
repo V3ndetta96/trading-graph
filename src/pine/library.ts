@@ -1,6 +1,6 @@
 // «Mis indicadores»: the personal script library, stored locally (localStorage `oc.library`).
 import { Emitter, load, save, uid } from '../app/storage';
-import { EXAMPLES } from './examples';
+import { EXAMPLES, LATER_EXAMPLES } from './examples';
 import { parseMeta, type ScriptLanguage } from './scripts';
 
 export interface LibraryScript {
@@ -16,7 +16,7 @@ export interface LibraryScript {
     exampleKey?: string;
 }
 
-export const CATEGORIES = ['Tendencia', 'Momentum', 'Volatilidad', 'Volumen', 'Señales', 'Estrategias', 'Multi-timeframe', 'Otros'];
+export const CATEGORIES = ['Tendencia', 'Momentum', 'Volatilidad', 'Volumen', 'Señales', 'Estrategias', 'Multi-timeframe', 'Ciclo minero', 'Otros'];
 
 const KEY = 'library';
 export const libraryChanged = new Emitter<void>();
@@ -47,11 +47,34 @@ export function scripts(): LibraryScript[] {
         if (stored === null) {
             cache = [];
             seedExamples(false);
+            save(OFFERED_KEY, [...LATER_EXAMPLES]);
         } else {
             cache = (Array.isArray(stored) ? stored : []).map(sanitize).filter((s): s is LibraryScript => s !== null);
+            offerLaterExamples();
         }
     }
     return cache;
+}
+
+const OFFERED_KEY = 'libraryOffered';
+
+/** Adds examples shipped after the library was created, once each: one the user deletes
+ *  does not come back. */
+function offerLaterExamples(): void {
+    const offered = new Set(load<string[]>(OFFERED_KEY, []));
+    const have = new Set(cache!.map((s) => s.exampleKey).filter(Boolean));
+    const now = Date.now();
+    let added = false;
+    for (const key of LATER_EXAMPLES) {
+        if (offered.has(key)) continue;
+        offered.add(key);
+        const ex = EXAMPLES.find((e) => e.key === key);
+        if (!ex || have.has(key)) continue;
+        cache!.unshift({ id: uid('s'), name: ex.name, description: ex.description, source: ex.source, language: ex.language, category: ex.category, favorite: false, createdAt: now, updatedAt: now, exampleKey: key });
+        added = true;
+    }
+    save(OFFERED_KEY, [...offered]);
+    if (added) save(KEY, cache);
 }
 
 function persist(): void {

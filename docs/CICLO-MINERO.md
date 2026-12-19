@@ -3,10 +3,10 @@
 Se abre desde el botón **Páginas** de la barra superior (en el celular: menú ⋮ → Páginas). Es un
 gráfico aparte, con su propia configuración guardada: lo que cambies ahí no toca tu gráfico
 principal, y al revés. La primera vez se abre con BTCUSDT de Binance en diario, escala logarítmica
-y estos cuatro indicadores. Funcionan también en 3D, semanal y mensual, y sobre cualquier par de
+y tres indicadores: costo de producción, etapas del ciclo y Hash Ribbons. Funcionan también en 3D, semanal y mensual, y sobre cualquier par de
 BTC (por ejemplo, `COINBASE:BTC-USD`, que tiene historia desde 2015).
 
-Los cuatro son scripts de Pine (`src/pages/mining-scripts.ts`) que leen los datos de minería de
+Son scripts de Pine (`src/pages/mining-scripts.ts`) que leen los datos de minería de
 `MINING:` ([DATOS-MACRO.md](DATOS-MACRO.md)). Todos los supuestos se cambian desde la
 configuración de cada indicador. Son **estimaciones**, no costos reales ni recomendaciones.
 
@@ -66,12 +66,16 @@ Medias de 30 y 60 días del hashrate (EH/s). Con la de 30 debajo de la de 60 (ci
 los mineros están apagando equipos: capitulación. El cruce hacia arriba es la recuperación, y la
 señal «Compra» aparece cuando además el precio sube (media de 10 días sobre la de 20).
 
-## Ingreso de los mineros: múltiplo de Puell (panel)
+## Bandas de Puell (en «Mis indicadores», no viene puesto)
 
-Emisión diaria en USD (subsidio × 144 bloques × precio) dividida por su media de 365 días. Debajo
-de 0,5 (verde) los mineros cobran poco: históricamente, zonas de piso. Encima de 4 (rojo) cobran
-mucho y suelen vender. Los dos umbrales se pueden cambiar. En la ventana de datos se ven también
-el ingreso diario total de los mineros (recompensa completa × 144 × precio) y la emisión en USD.
+El múltiplo de Puell compara lo que ganan los mineros con la emisión nueva (subsidio × 144 bloques
+× precio) contra su media de 365 días. No viene en la página porque repite lo que ya dicen el costo
+de producción y la etapa. Está en **Mis indicadores** (categoría «Ciclo minero») para agregarlo
+cuando haga falta, y se dibuja sobre el precio como tres líneas: el precio al que el múltiplo
+valdría 0,5 (banda baja, verde), 1 (media) y 4 (banda alta, roja). Debajo de la banda baja los
+mineros cobran muy poco: históricamente, zonas de piso. En los últimos ciclos el múltiplo llega
+cada vez menos alto en los techos, así que la banda alta casi no se toca: viene apagada, porque además estira la escala del precio, y se enciende en la configuración. En la ventana de datos se
+ve el múltiplo del día. Si ya habías abierto la página con el panel de Puell, se quita solo una vez.
 
 ## Fuentes
 
