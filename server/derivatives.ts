@@ -36,7 +36,7 @@ const HL_START = Date.UTC(2023, 4, 1);
 
 // ── Helpers ─────────────────────────────────────────────────────────────────────────────
 
-async function get(url: string, init?: RequestInit): Promise<Response | null> {
+export async function get(url: string, init?: RequestInit): Promise<Response | null> {
     for (let attempt = 0; attempt < 3; attempt++) {
         if (attempt) await new Promise((r) => setTimeout(r, attempt * 3000));
         try {
@@ -52,7 +52,7 @@ async function get(url: string, init?: RequestInit): Promise<Response | null> {
 }
 
 /** The first file of a zip archive, as text (central directory, deflate or stored). */
-function unzipFirst(buf: Buffer): string {
+export function unzipFirst(buf: Buffer): string {
     let eocd = -1;
     for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65_557); i--) {
         if (buf.readUInt32LE(i) === 0x06054b50) {

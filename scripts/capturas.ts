@@ -1,0 +1,244 @@
+// Screenshots of the tutorial (public/guia/ and docs/img/), with real data, taken by the
+// «Capturas del tutorial» task (.github/workflows/capturas.yml):
+//   node --experimental-strip-types scripts/capturas.ts <carpeta de salida>
+// It needs the web build in dist/ with its data/ (as published). GitHub's machines are in the
+// United States, where Binance's live API answers 451, so the Binance candles, open interest and
+// long/short ratio come from Binance's public archive (data.binance.vision) and are served to
+// the app as if they came from the API. Hyperliquid and the published series are the real
+// ones. The newest candle is yesterday's: the archive publishes each day on the next one.
+import { spawn, type ChildProcess } from 'node:child_process';
+import { mkdir } from 'node:fs/promises';
+import { join } from 'node:path';
+import { chromium, devices, type BrowserContext, type Page } from '@playwright/test';
+import { get, unzipFirst } from '../server/derivatives.ts';
+
+const OUT = process.argv[2] ?? 'capturas';
+const PORT = 4173;
+const APP = `http://127.0.0.1:${PORT}/trading-graph/`;
+const SPOT = 'https://data.binance.vision/data/spot';
+const UM = 'https://data.binance.vision/data/futures/um';
+const DAY = 86_400_000;
+const MS: Record<string, number> = { '1m': 6e4, '5m': 3e5, '15m': 9e5, '30m': 18e5, '1h': 36e5, '2h': 72e5, '4h': 144e5, '6h': 216e5, '12h': 432e5, '1d': DAY };
+
+type Row = [number, string, string, string, string, string, number, string, number, string, string, string];
+
+const ymd = (t: number): string => new Date(t).toISOString().slice(0, 10);
+const ym = (t: number): string => new Date(t).toISOString().slice(0, 7);
+
+async function pool<T>(items: T[], n: number, work: (item: T) => Promise<void>): Promise<void> {
+    const queue = [...items];
+    await Promise.all(Array.from({ length: n }, async () => {
+        for (let x = queue.shift(); x !== undefined; x = queue.shift()) await work(x);
+    }));
+}
+
+/** A time in milliseconds (the spot archive moved to microseconds in 2025). */
+const ms = (v: string): number => {
+    const n = Number(v);
+    return n > 1e14 ? Math.round(n / 1000) : n;
+};
+
+/** Candles from the archive: whole months up to the last one, then the days of this month. */
+async function candles(base: string, symbol: string, interval: string, from: string): Promise<Row[]> {
+    const files: string[] = [];
+    const now = Date.now();
+    const thisMonth = ym(now);
+    for (let d = new Date(`${from}-01T00:00:00Z`); ym(d.getTime()) < thisMonth; d.setUTCMonth(d.getUTCMonth() + 1)) {
+        files.push(`${base}/monthly/klines/${symbol}/${interval}/${symbol}-${interval}-${ym(d.getTime())}.zip`);
+    }
+    for (let t = Date.parse(`${thisMonth}-01T00:00:00Z`); t < Math.floor(now / DAY) * DAY; t += DAY) {
+        files.push(`${base}/daily/klines/${symbol}/${interval}/${symbol}-${interval}-${ymd(t)}.zip`);
+    }
+    const rows = new Map<number, Row>();
+    await pool(files, 8, async (url) => {
+        const res = await get(url);
+        if (!res) return;
+        for (const line of unzipFirst(Buffer.from(await res.arrayBuffer())).split(/\r?\n/)) {
+            const c = line.split(',');
+            if (!/^\d/.test(c[0] ?? '')) continue; // header
+            const t = ms(c[0]!);
+            rows.set(t, [t, c[1]!, c[2]!, c[3]!, c[4]!, c[5]!, ms(c[6]!), c[7]!, Number(c[8]), c[9]!, c[10]!, '0']);
+        }
+    });
+    const out = [...rows.values()].sort((a, b) => a[0] - b[0]);
+    console.log(`${symbol} ${interval} (${base.includes('futures') ? 'perpetuo' : 'spot'}): ${out.length} velas, hasta ${out.length ? ymd(out.at(-1)![0]) : '—'}`);
+    return out;
+}
+
+/** Open interest (USD) and long/short ratio every 5 minutes, from the daily metrics files. */
+async function metrics(days: number): Promise<Array<{ t: number; oi: number; lsr: number }>> {
+    const out: Array<{ t: number; oi: number; lsr: number }> = [];
+    const list: number[] = [];
+    for (let i = days; i >= 1; i--) list.push(Math.floor(Date.now() / DAY) * DAY - i * DAY);
+    await pool(list, 8, async (d) => {
+        const res = await get(`${UM}/daily/metrics/BTCUSDT/BTCUSDT-metrics-${ymd(d)}.zip`);
+        if (!res) return;
+        const lines = unzipFirst(Buffer.from(await res.arrayBuffer())).split(/\r?\n/);
+        const head = lines[0]!.split(',');
+        const iOi = head.indexOf('sum_open_interest_value');
+        const iLs = head.indexOf('count_long_short_ratio');
+        for (const line of lines.slice(1)) {
+            const c = line.split(',');
+            const t = Date.parse(`${(c[0] ?? '').replace(' ', 'T')}Z`);
+            if (Number.isFinite(t)) out.push({ t, oi: Number(c[iOi]), lsr: Number(c[iLs]) });
+        }
+    });
+    out.sort((a, b) => a.t - b.t);
+    console.log(`métricas de BTCUSDT: ${out.length} filas`);
+    return out;
+}
+
+// ── The app, served locally, with Binance answered from the archive ─────────────────────────
+
+const H = { 'access-control-allow-origin': '*' };
+const filters = [
+    { filterType: 'PRICE_FILTER', minPrice: '0.01', maxPrice: '1000000', tickSize: '0.01' },
+    { filterType: 'LOT_SIZE', minQty: '0.00001', maxQty: '9000', stepSize: '0.00001' },
+];
+const symbolInfo = (perp: boolean) => ({
+    symbol: 'BTCUSDT', status: 'TRADING', baseAsset: 'BTC', quoteAsset: 'USDT', baseAssetPrecision: 8, quotePrecision: 8, quoteAssetPrecision: 8,
+    orderTypes: ['LIMIT', 'MARKET'], isSpotTradingAllowed: !perp, permissions: ['SPOT'], permissionSets: [['SPOT']], filters,
+    ...(perp ? { contractType: 'PERPETUAL', pricePrecision: 2, quantityPrecision: 3 } : {}),
+});
+
+function slice(rows: Row[], q: URLSearchParams): Row[] {
+    const limit = Number(q.get('limit') ?? 500);
+    const start = q.get('startTime') ? Number(q.get('startTime')) : null;
+    const end = q.get('endTime') ? Number(q.get('endTime')) : Infinity;
+    if (start !== null) return rows.filter((r) => r[0] >= start && r[0] <= end).slice(0, limit);
+    const upto = rows.filter((r) => r[0] <= end);
+    return upto.slice(Math.max(0, upto.length - limit));
+}
+
+async function routes(ctx: BrowserContext, data: Awaited<ReturnType<typeof loadData>>): Promise<void> {
+    await ctx.route(/^https:\/\/(?!127)/, async (route) => {
+        const u = new URL(route.request().url());
+        const q = u.searchParams;
+        const perp = u.host === 'fapi.binance.com';
+        if (u.host === 'api.binance.com' || perp) {
+            if (u.pathname.endsWith('/ping')) return route.fulfill({ json: {}, headers: H });
+            if (u.pathname.endsWith('/exchangeInfo')) return route.fulfill({ json: { timezone: 'UTC', serverTime: Date.now(), symbols: [symbolInfo(perp)] }, headers: H });
+            if (u.pathname.endsWith('/klines')) {
+                const rows = data.candles[`${perp ? 'perp' : 'spot'}:${q.get('interval')}`] ?? [];
+                return route.fulfill({ json: slice(rows, q), headers: H });
+            }
+            const period = MS[q.get('period') ?? ''] ?? 0;
+            if (u.pathname.includes('openInterestHist') || u.pathname.includes('globalLongShortAccountRatio')) {
+                const oi = u.pathname.includes('openInterestHist');
+                const rows = data.metrics.filter((m) => period && m.t % period === 0).slice(-Number(q.get('limit') ?? 500));
+                return route.fulfill({
+                    json: rows.map((m) => (oi ? { symbol: 'BTCUSDT', sumOpenInterest: '0', sumOpenInterestValue: String(m.oi), timestamp: m.t } : { symbol: 'BTCUSDT', longShortRatio: String(m.lsr), timestamp: m.t })),
+                    headers: H,
+                });
+            }
+            // Funding: the app keeps the published history (the job reads the archive too).
+            if (u.pathname.endsWith('/fundingRate') || u.pathname.endsWith('/fundingInfo')) return route.fulfill({ json: [], headers: H });
+            return route.abort();
+        }
+        if (u.host === 'api.hyperliquid.xyz') return route.continue();
+        return route.abort();
+    });
+    await ctx.routeWebSocket(/^wss:/, () => {
+        /* no live stream: the newest candle is the archive's */
+    });
+}
+
+async function loadData() {
+    const monthsAgo = (n: number): string => {
+        const d = new Date();
+        d.setUTCDate(1);
+        d.setUTCMonth(d.getUTCMonth() - n);
+        return ym(d.getTime());
+    };
+    const [spot1d, spot4h, perp4h, perp1h, m] = await Promise.all([
+        candles(SPOT, 'BTCUSDT', '1d', '2017-08'),
+        candles(SPOT, 'BTCUSDT', '4h', monthsAgo(9)),
+        candles(UM, 'BTCUSDT', '4h', monthsAgo(9)),
+        candles(UM, 'BTCUSDT', '1h', monthsAgo(3)),
+        metrics(25),
+    ]);
+    return { candles: { 'spot:1d': spot1d, 'spot:4h': spot4h, 'perp:4h': perp4h, 'perp:1h': perp1h } as Record<string, Row[]>, metrics: m };
+}
+
+function serve(): Promise<ChildProcess> {
+    const child = spawn('npx', ['vite', 'preview', '--host', '127.0.0.1', '--port', String(PORT), '--strictPort'], {
+        env: { ...process.env, TG_BASE: '/trading-graph/', TG_STATIC: '1' },
+        stdio: 'ignore',
+    });
+    return new Promise((resolve, reject) => {
+        const started = Date.now();
+        const check = async (): Promise<void> => {
+            try {
+                if ((await fetch(APP)).ok) return resolve(child);
+            } catch {
+                /* not yet */
+            }
+            if (Date.now() - started > 60_000) return reject(new Error('vite preview no arrancó'));
+            setTimeout(() => void check(), 500);
+        };
+        void check();
+    });
+}
+
+interface Shot {
+    name: string;
+    page: string;
+    /** Extra steps once the page is drawn. */
+    then?: (p: Page) => Promise<void>;
+}
+
+const SHOTS: Shot[] = [
+    { name: 'ciclo-minero', page: 'ciclo-minero' },
+    { name: 'derivados', page: 'derivados' },
+    { name: 'liquidez', page: 'liquidez' },
+    {
+        name: 'liquidez-hyperliquid',
+        page: 'liquidez',
+        then: async (p) => {
+            await p.evaluate(async () => {
+                const ws = (window as unknown as { __ws: { chart: { indicators(): Array<{ nativeType?: string; remove(): void }> }; context(): { addNativeIndicator(t: string): unknown } } }).__ws;
+                for (const h of ws.chart.indicators()) if (h.nativeType === 'tg.liq-estimado') h.remove();
+                await ws.context().addNativeIndicator('tg.liq-hyperliquid');
+            });
+            await p.waitForTimeout(8000);
+        },
+    },
+    { name: 'tablero', page: 'tablero' },
+];
+
+const VIEWS = [
+    { tag: 'escritorio', options: { viewport: { width: 1440, height: 860 }, deviceScaleFactor: 1 } },
+    { tag: 'celular', options: { ...devices['Pixel 7'] } },
+];
+
+async function main(): Promise<void> {
+    await mkdir(OUT, { recursive: true });
+    const data = await loadData();
+    const server = await serve();
+    const browser = await chromium.launch();
+    try {
+        for (const view of VIEWS) {
+            for (const shot of SHOTS) {
+                // A new context per screenshot: the page opens for the first time, as set up.
+                const ctx = await browser.newContext({ ...view.options, locale: 'es-AR', timezoneId: 'America/Argentina/Buenos_Aires' });
+                await routes(ctx, data);
+                const p = await ctx.newPage();
+                p.on('pageerror', (e) => console.log(`  error en la página (${shot.name}): ${e.message}`));
+                await p.goto(`${APP}?pagina=${shot.page}`);
+                await p.waitForTimeout(30_000);
+                await shot.then?.(p);
+                await p.mouse.move(view.tag === 'celular' ? 5 : 700, 10); // no hover lens on the map
+                await p.waitForTimeout(1500);
+                const file = join(OUT, `${shot.name}-${view.tag}.jpg`);
+                await p.screenshot({ path: file, type: 'jpeg', quality: 84 });
+                console.log(`captura: ${file}`);
+                await ctx.close();
+            }
+        }
+    } finally {
+        await browser.close();
+        server.kill();
+    }
+}
+
+await main();

@@ -1,0 +1,45 @@
+# Toma las capturas del tutorial (guía de la app y README) con datos reales: compila la web, le
+# pone los datos publicados y abre cada página en un navegador (scripts/capturas.ts). Se corre a
+# mano desde la pestaña Actions cuando cambian los indicadores; deja las capturas como archivo
+# descargable de la corrida («capturas»), para revisarlas antes de sumarlas al repositorio.
+name: Capturas del tutorial
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  capturas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Instalar el navegador
+        run: npx playwright install --with-deps chromium
+
+      - name: Compilar la versión web
+        run: npm run build:pages
+
+      - name: Poner los datos publicados
+        run: |
+          if git fetch --depth=1 origin gh-pages; then
+            git archive FETCH_HEAD data | tar -x -C dist
+          fi
+
+      - name: Tomar las capturas
+        run: node --experimental-strip-types --no-warnings scripts/capturas.ts capturas
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: capturas
+          path: capturas/
