@@ -1,14 +1,14 @@
 # Toma las capturas del tutorial (guía de la app y README) con datos reales: compila la web, le
 # pone los datos publicados y abre cada página en un navegador (scripts/capturas.ts). Se corre a
-# mano desde la pestaña Actions cuando cambian los indicadores; deja las capturas como archivo
-# descargable de la corrida («capturas»), para revisarlas antes de sumarlas al repositorio.
+# mano desde la pestaña Actions cuando cambian los indicadores; deja las capturas en la rama
+# «capturas» (y como archivo descargable de la corrida), para revisarlas antes de sumarlas a la app.
 name: Capturas del tutorial
 
 on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   capturas:
@@ -43,3 +43,13 @@ jobs:
         with:
           name: capturas
           path: capturas/
+
+      - name: Dejar las capturas en la rama «capturas»
+        run: |
+          cd capturas
+          git init -q -b capturas
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Capturas del tutorial ($(date -u +%Y-%m-%d))"
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" capturas

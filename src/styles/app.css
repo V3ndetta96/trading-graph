@@ -1205,3 +1205,6 @@ html[data-oc-theme='light'] .vela-widget-topbar [data-action-id='oc.brand'] {
     margin-top: 2px;
     color: var(--vela-fg-muted, #8a93ad);
 }
+.oc-page-guide {
+    border-style: dashed;
+}

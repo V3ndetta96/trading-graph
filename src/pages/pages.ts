@@ -250,6 +250,15 @@ function pagesDialog(ctx: WidgetContext): void {
         );
         list.append(item);
     }
+    // The reading guide (public/guia.html): a plain page, no chart, readable on a phone.
+    list.append(
+        h(
+            'a.oc-page-item.oc-page-guide',
+            { href: `${import.meta.env.BASE_URL}guia.html` },
+            h('b', { text: 'Cómo se leen (guía)' }),
+            h('small', { text: 'Qué mide cada indicador, cómo leerlo, un ejemplo con datos reales y sus límites.' }),
+        ),
+    );
     list.append(h('p.oc-muted', { text: 'Cada página guarda su propia configuración: cambiar algo en una no toca las demás.' }));
     const dlg = new Dialog({ title: 'Páginas', content: list, host: ctx.host, closeOnBackdrop: true, onOpenChange: (o) => !o && setTimeout(() => dlg.destroy(), 300) });
     dlg.show();
