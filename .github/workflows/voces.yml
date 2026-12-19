@@ -1,0 +1,40 @@
+# Prueba de voces: genera la misma locución con varias voces de Piper (libres, sin internet una
+# vez descargadas) y las deja en la rama «voces» para escucharlas y elegir una.
+name: Prueba de voces
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  voces:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -q piper-tts
+      - name: Generar muestras
+        run: |
+          mkdir voces && cd voces
+          TEXTO="Resumen de Bitcoin de la semana. Cerró en cuarenta y cinco mil setecientos dólares, un tres por ciento arriba. La zona más brillante del mapa está en cuarenta y dos mil: ahí se liquidarían muchos largos. Minar un bitcoin cuesta unos cincuenta y un mil dólares, así que el precio sigue por debajo del costo de producción. Todo esto lo ves gratis en Trading Graph."
+          for v in es/es_AR/daniela/high/es_AR-daniela-high es/es_MX/claude/high/es_MX-claude-high es/es_MX/ald/medium/es_MX-ald-medium es/es_ES/davefx/medium/es_ES-davefx-medium es/es_ES/sharvard/medium/es_ES-sharvard-medium; do
+            n=$(basename $v)
+            base=https://huggingface.co/rhasspy/piper-voices/resolve/main/$v
+            curl -sfL -o $n.onnx $base.onnx && curl -sfL -o $n.onnx.json $base.onnx.json || { echo "falta $n"; continue; }
+            curl -sfL -o $n.MODEL_CARD "$(dirname $base)/MODEL_CARD" || true
+            echo "$TEXTO" | python -m piper -m $n.onnx -f $n.wav
+            ffmpeg -v error -y -i $n.wav -b:a 96k $n.mp3 && rm $n.wav $n.onnx
+          done
+          ls -la
+      - name: Dejar las muestras en la rama «voces»
+        run: |
+          cd voces
+          git init -q -b voces
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A && git commit -q -m "Muestras de voces"
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" voces
