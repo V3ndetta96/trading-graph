@@ -183,6 +183,13 @@ EMA y RSI se comparan con una implementación independiente, y el M2 de EE. UU. 
 El informe queda en `tests/.report/index.html`. Sin Chrome instalado: `npx playwright install chromium`
 y luego `set PW_CHANNEL=chromium` antes de `npm run test:e2e`.
 
+## Apoyar el proyecto
+
+Trading Graph es gratis. Si te sirve y querés apoyarlo, podés mandar una donación (revisá la red antes de enviar):
+
+- **Bitcoin** (solo red Bitcoin): `bc1qgaruk2ptw6atcx8hfq9tqs4xgkknfyak9d3zu3`
+- **EVM** (Ethereum, Arbitrum, Base, BNB Chain y otras redes EVM; ETH, USDT, USDC): `0x70FAC2A2446401Fb415607B3A2D59d0A66489960`
+
 ## English
 
 Trading Graph is a free, personal charting platform. It is based on the open-source project
@@ -249,6 +256,13 @@ estimates that help organize information.
   spikes or turns negative, the stage changes or miners recover.
 
 The technical documentation in `docs/` is in Spanish.
+
+### Support the project
+
+Trading Graph is free. If it helps you and you want to support it, you can send a donation (check the network before sending):
+
+- **Bitcoin** (Bitcoin network only): `bc1qgaruk2ptw6atcx8hfq9tqs4xgkknfyak9d3zu3`
+- **EVM** (Ethereum, Arbitrum, Base, BNB Chain and other EVM networks; ETH, USDT, USDC): `0x70FAC2A2446401Fb415607B3A2D59d0A66489960`
 
 ## Aviso
 

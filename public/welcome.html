@@ -88,6 +88,19 @@
   .final { padding: 60px 0 70px; border-top: 1px solid var(--line); }
   .final h2 { margin: 0 0 22px; font-weight: 800; font-variation-settings: "wdth" 72; font-size: clamp(32px, 4.4vw, 52px); line-height: 1; max-width: 16em; }
 
+  /* Donations: the two addresses, with their QR and a copy button */
+  section.donate { padding: 56px 0; border-top: 1px solid var(--line); }
+  .donate p.lead { max-width: 42em; color: #cfd5e4; margin: 0 0 26px; }
+  .wallets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; max-width: 900px; }
+  .wallet { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 18px; align-items: start; }
+  .wallet img { width: 112px; height: 112px; border-radius: 6px; background: #fff; padding: 4px; }
+  .wallet h3 { margin: 0 0 2px; font-size: 18px; }
+  .wallet .net { margin: 0 0 8px; color: var(--muted); font-size: 14px; }
+  .wallet code { display: block; font: 500 14px/1.45 ui-monospace, 'Cascadia Mono', Consolas, monospace; word-break: break-all; color: var(--fg); margin-bottom: 10px; }
+  .copy { font: 600 14px 'Archivo TG', system-ui, sans-serif; color: var(--ink); background: var(--fg); border: 0; border-radius: 5px; padding: 7px 12px; cursor: pointer; }
+  .copy:hover { background: #fff; }
+  @media (max-width: 900px) { .wallets { grid-template-columns: 1fr; } }
+
   footer { padding: 28px 0 46px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
   footer p { margin: 0 0 8px; max-width: 70em; }
 
@@ -112,6 +125,7 @@
   <a class="brand" href="./?lang=en"><img src="favicon.svg" alt="" width="30" height="30">Trading Graph</a>
   <nav>
     <a class="hide-sm" href="guide.html">How to read them</a>
+    <a class="hide-sm" href="#support">Support</a>
     <a class="hide-sm" href="https://github.com/V3ndetta96/trading-graph">Code</a>
     <a href="bienvenida.html" lang="es" hreflang="es">Español</a>
     <a class="go small" href="./?lang=en" data-open>Open</a>
@@ -248,6 +262,31 @@
     <p>The code is open (AGPL-3.0 license): anyone can see how each indicator is calculated.</p>
   </section>
 
+  <section class="wrap donate" id="support">
+    <h2 class="plain">If it helps you, you can support it</h2>
+    <p class="lead">Trading Graph is free and will stay free. If you want to help it keep growing, you can send a donation to these wallets. Check the network before sending.</p>
+    <div class="wallets">
+      <div class="wallet">
+        <img src="donar/btc.svg" width="112" height="112" alt="QR code of the Bitcoin wallet">
+        <div>
+          <h3>Bitcoin</h3>
+          <p class="net">Bitcoin network only (BTC)</p>
+          <code>bc1qgaruk2ptw6atcx8hfq9tqs4xgkknfyak9d3zu3</code>
+          <button class="copy" type="button" data-copy="bc1qgaruk2ptw6atcx8hfq9tqs4xgkknfyak9d3zu3">Copy address</button>
+        </div>
+      </div>
+      <div class="wallet">
+        <img src="donar/evm.svg" width="112" height="112" alt="QR code of the EVM wallet">
+        <div>
+          <h3>EVM</h3>
+          <p class="net">Ethereum, Arbitrum, Base, BNB Chain and other EVM networks: ETH, USDT, USDC</p>
+          <code>0x70FAC2A2446401Fb415607B3A2D59d0A66489960</code>
+          <button class="copy" type="button" data-copy="0x70FAC2A2446401Fb415607B3A2D59d0A66489960">Copy address</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <section class="wrap final">
     <h2>Open it and look at today's map</h2>
     <a class="go" href="./?lang=en" data-open>Open Trading Graph</a>
@@ -267,6 +306,17 @@
   for (const a of document.querySelectorAll('[data-open]')) {
     a.addEventListener('click', () => {
       try { localStorage.setItem('oc.welcomed', '1'); } catch (e) { /* the «?lang» in the link is enough */ }
+    });
+  }
+</script>
+<script>
+  // Copy buttons of the donation addresses.
+  for (const b of document.querySelectorAll('[data-copy]')) {
+    const label = b.textContent;
+    b.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = 'Copied!'; }
+      catch (e) { window.getSelection().selectAllChildren(b.previousElementSibling); }
+      setTimeout(() => (b.textContent = label), 1800);
     });
   }
 </script>

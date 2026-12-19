@@ -4,7 +4,7 @@ import { createTheme, registerTheme } from '@luxalgo/vela';
 import { registerWidgetAction, type WidgetContext } from '@luxalgo/vela/plugin';
 import { Dialog } from '@luxalgo/vela/ui';
 import { workspace, VERSIONS } from './app';
-import { load, save } from './storage';
+import { copyText, load, save } from './storage';
 import { LANG, setLang, t } from './i18n';
 
 export type ThemeMode = 'dark' | 'light';
@@ -60,6 +60,12 @@ export function applyThemeMode(mode: ThemeMode): void {
     workspace()?.setTheme(THEME_IDS[mode]);
 }
 
+/** Donation wallets (checked: Bech32 and EIP-55 checksums). */
+const DONATIONS = [
+    { name: 'Bitcoin', address: 'bc1qgaruk2ptw6atcx8hfq9tqs4xgkknfyak9d3zu3', networks: () => t('Solo red Bitcoin', 'Bitcoin network only') },
+    { name: 'EVM', address: '0x70FAC2A2446401Fb415607B3A2D59d0A66489960', networks: () => t('Ethereum, Arbitrum, Base, BNB Chain y otras redes EVM', 'Ethereum, Arbitrum, Base, BNB Chain and other EVM networks') },
+] as const;
+
 function aboutDialog(ctx: WidgetContext): void {
     const body = document.createElement('div');
     body.className = 'oc-about';
@@ -74,6 +80,29 @@ function aboutDialog(ctx: WidgetContext): void {
       </table>
       <p class="oc-muted">${t('Gráficos con tecnología', 'Charts powered by')} <a href="https://velacharts.dev" target="_blank" rel="noopener noreferrer">Vela™</a>.
       ${t('Pine Script® es una marca de TradingView, Inc.; esta aplicación no está afiliada a TradingView ni a LuxAlgo. Las señales de los indicadores de ejemplo son ejemplos técnicos, no recomendaciones de inversión.', 'Pine Script® is a trademark of TradingView, Inc.; this app is not affiliated with TradingView or LuxAlgo. Signals from the example indicators are technical examples, not investment advice.')}</p>`;
+    // Donations: the same addresses as the welcome page (public/bienvenida.html, welcome.html).
+    const wallets = document.createElement('div');
+    wallets.className = 'oc-donate';
+    wallets.innerHTML = `<h4 class="oc-sub">${t('Apoyar el proyecto', 'Support the project')}</h4>
+      <p class="oc-muted">${t('Trading Graph es gratis. Si te sirve, podés mandar una donación (revisá la red antes de enviar):', 'Trading Graph is free. If it helps you, you can send a donation (check the network before sending):')}</p>`;
+    for (const w of DONATIONS) {
+        const row = document.createElement('div');
+        row.className = 'oc-donate-row';
+        const label = document.createElement('b');
+        label.textContent = w.name;
+        const net = document.createElement('small');
+        net.textContent = w.networks();
+        const addr = document.createElement('code');
+        addr.textContent = w.address;
+        const copy = document.createElement('button');
+        copy.type = 'button';
+        copy.className = 'oc-btn';
+        copy.textContent = t('Copiar', 'Copy');
+        copy.onclick = () => void copyText(w.address).then(() => ctx.toast(t('Dirección copiada', 'Address copied'), 'success'));
+        row.append(label, net, addr, copy);
+        wallets.append(row);
+    }
+    body.append(wallets);
     const dlg = new Dialog({ title: t('Acerca de Trading Graph', 'About Trading Graph'), content: body, host: ctx.host, closeOnBackdrop: true, onOpenChange: (o) => !o && setTimeout(() => dlg.destroy(), 300) });
     dlg.show();
 }
