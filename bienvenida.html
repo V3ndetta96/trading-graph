@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b0f17">
+<meta name="description" content="Gráficos de cripto gratis con mapa de liquidaciones, costo de producción de Bitcoin y derivados de Binance y Hyperliquid juntos. Sin cuenta, en la compu y en el celular.">
+<meta property="og:title" content="Trading Graph">
+<meta property="og:description" content="Gráficos de cripto gratis con mapa de liquidaciones, costo de producción de Bitcoin y derivados de Binance y Hyperliquid juntos.">
+<meta property="og:image" content="guia/liquidez-escritorio.jpg">
+<title>Trading Graph: gráficos de cripto con mapa de liquidaciones, gratis</title>
+<link rel="canonical" href="https://v3ndetta96.github.io/trading-graph/bienvenida.html">
+<link rel="alternate" hreflang="en" href="https://v3ndetta96.github.io/trading-graph/welcome.html">
+<link rel="alternate" hreflang="es" href="https://v3ndetta96.github.io/trading-graph/bienvenida.html">
+<link rel="icon" href="favicon.svg">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+  /* Archivo (SIL Open Font License, fonts/OFL-Archivo.txt), served with the app: no third party. */
+  @font-face { font-family: 'Archivo TG'; font-style: normal; font-display: swap; font-weight: 100 900; font-stretch: 62% 125%;
+               src: url(fonts/archivo.woff2) format('woff2-variations'), url(fonts/archivo.woff2) format('woff2'); }
+  /* The page takes its colors from the app (ink, blue) and from the liquidation map's own
+     scale: violet → blue → teal → green → yellow, yellow being «the most money». */
+  :root {
+    --ink: #0b0f17; --ink-2: #111725; --line: #232a3d; --fg: #e8ebf3; --muted: #8a93ad; --link: #7fb0ff;
+    --m1: #341878; --m2: #3448be; --m3: #1f9e9a; --m4: #5fd068; --m5: #e4ef3c;
+    --scale: linear-gradient(90deg, #0b0f17 0%, var(--m1) 18%, var(--m2) 40%, var(--m3) 62%, var(--m4) 80%, var(--m5) 93%, #fffbd0 100%);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--ink); color: var(--fg); font: 400 17px/1.6 'Archivo TG', system-ui, sans-serif; font-variation-settings: "wdth" 100; }
+  a { color: var(--link); }
+  img { display: block; max-width: 100%; height: auto; }
+  :focus-visible { outline: 2px solid var(--m5); outline-offset: 3px; border-radius: 4px; }
+  .wrap { width: min(1180px, 100% - 40px); margin-inline: auto; }
+
+  /* Top bar */
+  .bar { display: flex; align-items: center; gap: 20px; padding: 18px 0; }
+  .brand { display: flex; align-items: center; gap: 10px; color: var(--fg); text-decoration: none; font-weight: 700; font-size: 18px; letter-spacing: 0.01em; }
+  .brand img { width: 30px; height: 30px; }
+  .bar nav { margin-left: auto; display: flex; gap: 22px; align-items: center; font-size: 15px; }
+  .bar nav a { color: var(--muted); text-decoration: none; }
+  .bar nav a:hover { color: var(--fg); }
+
+  /* Buttons */
+  .go { display: inline-block; padding: 14px 24px; border-radius: 6px; background: var(--m5); color: #10130a; font-weight: 700; font-size: 17px; text-decoration: none; }
+  .go:hover { background: #f1f86a; }
+  .go.small { padding: 8px 14px; font-size: 15px; }
+  .bar nav a.go { color: #10130a; }
+
+  /* Hero: the map itself */
+  .hero { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); grid-template-areas: "title shot" "body shot"; column-gap: 40px; align-items: center; padding: 36px 0 44px; }
+  .hero h1 { grid-area: title; align-self: end; }
+  .hero .body { grid-area: body; align-self: start; }
+  .hero .shot { grid-area: shot; }
+  h1 { margin: 0 0 18px; font-weight: 800; font-variation-settings: "wdth" 72; font-size: clamp(40px, 5.6vw, 72px); line-height: 0.98; letter-spacing: -0.01em; }
+  .hero p.sub { margin: 0 0 28px; font-size: 19px; color: #cfd5e4; max-width: 34em; }
+  .hero .actions { display: flex; flex-wrap: wrap; gap: 18px 24px; align-items: center; }
+  .hero .actions a.read { font-size: 16px; }
+  .hero .facts { margin: 26px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 15px; color: var(--muted); }
+  .hero .shot { margin-right: calc((100vw - min(1180px, 100vw - 40px)) / -2); }
+  .hero .shot img { border: 1px solid var(--line); border-right: 0; border-radius: 8px 0 0 8px; }
+
+  /* The map's color scale, as the divider under the hero */
+  .scale { padding: 0 0 8px; }
+  .scale .bar-c { height: 10px; border-radius: 2px; background: var(--scale); }
+  .scale .legend { display: flex; justify-content: space-between; font-size: 14px; color: var(--muted); margin-top: 8px; font-variant-numeric: tabular-nums; }
+
+  /* The four pages, as an annotated document: text left, screenshot right */
+  section.pages { padding: 40px 0 10px; }
+  .page { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 44px; padding: 52px 0; border-top: 1px solid var(--line); }
+  .page:first-child { border-top: 0; }
+  .page h2 { margin: 0 0 6px; font-weight: 800; font-variation-settings: "wdth" 75; font-size: clamp(28px, 3.2vw, 38px); line-height: 1.05; }
+  .page .q { margin: 0 0 16px; color: var(--muted); font-size: 17px; }
+  .page ul { margin: 0 0 18px; padding-left: 18px; }
+  .page li { margin: 6px 0; color: #cfd5e4; }
+  .page li b { color: var(--fg); font-weight: 600; }
+  .page .open { font-size: 16px; }
+  .page figure { margin: 0; }
+  .page figure img { border: 1px solid var(--line); border-radius: 8px; }
+  .page figcaption { font-size: 14px; color: var(--muted); margin-top: 8px; font-variant-numeric: tabular-nums; }
+
+  /* Everything else, plainly */
+  section.more, section.why { padding: 56px 0; border-top: 1px solid var(--line); }
+  h2.plain { margin: 0 0 18px; font-weight: 800; font-variation-settings: "wdth" 75; font-size: clamp(26px, 3vw, 34px); line-height: 1.1; }
+  .more ul { columns: 2; column-gap: 48px; margin: 0; padding-left: 18px; max-width: 900px; }
+  .more li { margin: 0 0 10px; break-inside: avoid; color: #cfd5e4; }
+  .why p { max-width: 42em; color: #cfd5e4; margin: 0 0 14px; }
+
+  .final { padding: 60px 0 70px; border-top: 1px solid var(--line); }
+  .final h2 { margin: 0 0 22px; font-weight: 800; font-variation-settings: "wdth" 72; font-size: clamp(32px, 4.4vw, 52px); line-height: 1; max-width: 16em; }
+
+  /* Donations: the two addresses, with their QR and a copy button */
+  section.donate { padding: 56px 0; border-top: 1px solid var(--line); }
+  .donate p.lead { max-width: 42em; color: #cfd5e4; margin: 0 0 26px; }
+  .wallets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; max-width: 900px; }
+  .wallet { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 18px; align-items: start; }
+  .wallet img { width: 112px; height: 112px; border-radius: 6px; background: #fff; padding: 4px; }
+  .wallet h3 { margin: 0 0 2px; font-size: 18px; }
+  .wallet .net { margin: 0 0 8px; color: var(--muted); font-size: 14px; }
+  .wallet code { display: block; font: 500 14px/1.45 ui-monospace, 'Cascadia Mono', Consolas, monospace; word-break: break-all; color: var(--fg); margin-bottom: 10px; }
+  .copy { font: 600 14px 'Archivo TG', system-ui, sans-serif; color: var(--ink); background: var(--fg); border: 0; border-radius: 5px; padding: 7px 12px; cursor: pointer; }
+  .copy:hover { background: #fff; }
+  @media (max-width: 900px) { .wallets { grid-template-columns: 1fr; } }
+
+  footer { padding: 28px 0 46px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
+  footer p { margin: 0 0 8px; max-width: 70em; }
+
+  @media (max-width: 900px) {
+    .hero { grid-template-columns: 1fr; grid-template-areas: "title" "shot" "body"; row-gap: 22px; padding-top: 18px; }
+    .hero .shot { margin-right: 0; }
+    .hero .shot img { border-right: 1px solid var(--line); border-radius: 8px; }
+    .page { grid-template-columns: 1fr; gap: 22px; padding: 40px 0; }
+    .more ul { columns: 1; }
+    .bar nav a.hide-sm { display: none; }
+  }
+  @media (max-width: 700px) {
+    /* On a phone, the phone screenshots, cut to the top of the screen */
+    .page figure img { max-height: 78vh; width: 100%; object-fit: cover; object-position: top; }
+    /* The hero keeps the wide screenshot, cut to the map and its profile, so it fits under the title */
+    .hero .shot img { height: 46vh; width: 100%; object-fit: cover; object-position: 78% 45%; }
+  }
+</style>
+</head>
+<body>
+<header class="wrap bar">
+  <a class="brand" href="./?lang=es"><img src="favicon.svg" alt="" width="30" height="30">Trading Graph</a>
+  <nav>
+    <a class="hide-sm" href="guia.html">Cómo se leen</a>
+    <a class="hide-sm" href="#apoyar">Apoyar</a>
+    <a class="hide-sm" href="https://github.com/V3ndetta96/trading-graph">Código</a>
+    <a href="welcome.html" lang="en" hreflang="en">English</a>
+    <a class="go small" href="./?lang=es" data-open>Abrir</a>
+  </nav>
+</header>
+
+<main>
+  <section class="wrap hero">
+    <h1>Mirá dónde se van a liquidar los apalancados</h1>
+    <div class="body">
+      <p class="sub">Trading Graph es un gráfico de cripto gratuito con mapa de liquidaciones, el costo de producir
+      Bitcoin y los derivados de Binance y Hyperliquid juntos. No pide cuenta y funciona en la compu y en el celular.</p>
+      <div class="actions">
+        <a class="go" href="./?lang=es" data-open>Abrir Trading Graph</a>
+        <a class="read" href="guia.html">Cómo se leen los indicadores</a>
+      </div>
+      <ul class="facts">
+        <li>Precios en vivo de Binance y Hyperliquid</li>
+        <li>Se instala como app en el celular</li>
+        <li>Código abierto</li>
+      </ul>
+    </div>
+    <div class="shot">
+      <picture>
+        <img src="guia/liquidez-escritorio.jpg" width="1440" height="860" alt="Mapa de calor de liquidaciones de BTC detrás de las velas, con el perfil de liquidaciones a la derecha">
+      </picture>
+    </div>
+  </section>
+
+  <div class="wrap scale" aria-hidden="true">
+    <div class="bar-c"></div>
+    <div class="legend"><span>poca plata para liquidar</span><span>mucha</span></div>
+  </div>
+
+  <section class="wrap pages">
+    <article class="page">
+      <div>
+        <h2>Liquidez</h2>
+        <p class="q">¿Hacia dónde está el imán del precio?</p>
+        <ul>
+          <li><b>Mapa de liquidaciones:</b> dónde se cerrarían a la fuerza las posiciones apalancadas, cortos arriba y largos abajo.</li>
+          <li><b>Perfil a la derecha:</b> cuánto hay en cada precio ahora y cuánto se liquida en el camino.</li>
+          <li><b>Posiciones reales de Hyperliquid:</b> las 3000 cuentas más grandes, cada 6 horas.</li>
+        </ul>
+        <a class="open" href="./?lang=es&amp;pagina=liquidez" data-open>Abrir Liquidez</a>
+      </div>
+      <figure>
+        <picture>
+          <source media="(max-width: 700px)" srcset="guia/liquidez-hyperliquid-celular.jpg">
+          <img src="guia/liquidez-hyperliquid-escritorio.jpg" width="1440" height="860" loading="lazy" alt="Liquidaciones reales de Hyperliquid por precio, con el perfil">
+        </picture>
+        <figcaption>18/12/2026: en Hyperliquid, 429 M en largos contra 211 M en cortos, con el mayor cúmulo cerca de 33.900.</figcaption>
+      </figure>
+    </article>
+
+    <article class="page">
+      <div>
+        <h2>Derivados</h2>
+        <p class="q">¿Cuánto apalancamiento hay y de qué lado está?</p>
+        <ul>
+          <li><b>Interés abierto</b> de Binance y Hyperliquid sumados.</li>
+          <li><b>Funding anual</b>, ponderado por el tamaño de cada exchange.</li>
+          <li><b>CVD de spot y de perpetuos:</b> quién empuja el precio.</li>
+        </ul>
+        <a class="open" href="./?lang=es&amp;pagina=derivados" data-open>Abrir Derivados</a>
+      </div>
+      <figure>
+        <picture>
+          <source media="(max-width: 700px)" srcset="guia/derivados-celular.jpg">
+          <img src="guia/derivados-escritorio.jpg" width="1440" height="860" loading="lazy" alt="Página Derivados con interés abierto, funding y CVD">
+        </picture>
+        <figcaption>La caída del 4/12: el interés abierto pasó de unos 9.000 M a 7.000 M y la venta vino de los perpetuos.</figcaption>
+      </figure>
+    </article>
+
+    <article class="page">
+      <div>
+        <h2>Ciclo minero</h2>
+        <p class="q">¿El precio está caro o barato frente a lo que cuesta producirlo?</p>
+        <ul>
+          <li><b>Costo de producción de BTC</b> con tres modelos y su franja.</li>
+          <li><b>Etapas del ciclo</b> según el tiempo desde el halving.</li>
+          <li><b>Hash Ribbons:</b> cuándo capitulan los mineros y cuándo se recuperan.</li>
+        </ul>
+        <a class="open" href="./?lang=es&amp;pagina=ciclo-minero" data-open>Abrir Ciclo minero</a>
+      </div>
+      <figure>
+        <picture>
+          <source media="(max-width: 700px)" srcset="guia/ciclo-minero-celular.jpg">
+          <img src="guia/ciclo-minero-escritorio.jpg" width="1440" height="860" loading="lazy" alt="Página Ciclo minero con el costo de producción sobre el precio">
+        </picture>
+        <figcaption>18/12/2026: BTC a 45.742, 0,9 veces el costo de la flota media de mineros (51.062).</figcaption>
+      </figure>
+    </article>
+
+    <article class="page">
+      <div>
+        <h2>Tablero</h2>
+        <p class="q">¿Qué dice todo junto hoy?</p>
+        <ul>
+          <li><b>La lectura del día</b> en un cuadro, cada dato con su lectura en palabras.</li>
+          <li><b>Stablecoins y liquidez global:</b> si entra o sale dinero.</li>
+          <li><b>Alertas</b> cuando el precio cruza el costo, el funding se dispara o los mineros se recuperan.</li>
+        </ul>
+        <a class="open" href="./?lang=es&amp;pagina=tablero" data-open>Abrir Tablero</a>
+      </div>
+      <figure>
+        <picture>
+          <source media="(max-width: 700px)" srcset="guia/tablero-celular.jpg">
+          <img src="guia/tablero-escritorio.jpg" width="1440" height="860" loading="lazy" alt="Página Tablero con el cuadro Lectura del día">
+        </picture>
+        <figcaption>El cuadro, el mapa en diario y los paneles de stablecoins y liquidez global.</figcaption>
+      </figure>
+    </article>
+  </section>
+
+  <section class="wrap more">
+    <h2 class="plain">Y lo que esperás de una plataforma de gráficos</h2>
+    <ul>
+      <li>Más de cien indicadores, con buscador y favoritos.</li>
+      <li>Herramientas de dibujo: líneas, Fibonacci, patrones, mediciones y posiciones.</li>
+      <li>Editor de Pine Script para escribir o pegar tus propios indicadores.</li>
+      <li>Repetición de velas (Bar Replay) y probador de estrategias.</li>
+      <li>Alertas de precio y lista de seguimiento con precios en vivo.</li>
+      <li>Datos macro: M2 de 21 economías, tipos de cambio y minería de Bitcoin.</li>
+    </ul>
+  </section>
+
+  <section class="wrap why">
+    <h2 class="plain">Por qué es gratis</h2>
+    <p>No hay servidores que pagar. Los precios llegan directo de los exchanges a tu navegador, los datos diarios se
+    publican una vez y los lee todo el mundo, y tu configuración queda guardada en tu dispositivo: no hay cuentas ni
+    datos tuyos en ningún lado.</p>
+    <p>El código es abierto (licencia AGPL-3.0): cualquiera puede ver cómo se calcula cada indicador.</p>
+  </section>
+
+  <section class="wrap donate" id="apoyar">
+    <h2 class="plain">Si te sirve, podés apoyarlo</h2>
+    <p class="lead">Trading Graph es gratis y lo va a seguir siendo. Si querés ayudar a que siga creciendo, podés mandar una donación a estas billeteras. Revisá la red antes de enviar.</p>
+    <div class="wallets">
+      <div class="wallet">
+        <img src="donar/btc.svg" width="112" height="112" alt="Código QR de la billetera de Bitcoin">
+        <div>
+          <h3>Bitcoin</h3>
+          <p class="net">Solo red Bitcoin (BTC)</p>
+          <code>bc1qgaruk2ptw6atcx8hfq9tqs4xgkknfyak9d3zu3</code>
+          <button class="copy" type="button" data-copy="bc1qgaruk2ptw6atcx8hfq9tqs4xgkknfyak9d3zu3">Copiar dirección</button>
+        </div>
+      </div>
+      <div class="wallet">
+        <img src="donar/evm.svg" width="112" height="112" alt="Código QR de la billetera EVM">
+        <div>
+          <h3>EVM</h3>
+          <p class="net">Ethereum, Arbitrum, Base, BNB Chain y otras redes EVM: ETH, USDT, USDC</p>
+          <code>0x70FAC2A2446401Fb415607B3A2D59d0A66489960</code>
+          <button class="copy" type="button" data-copy="0x70FAC2A2446401Fb415607B3A2D59d0A66489960">Copiar dirección</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap final">
+    <h2>Abrilo y mirá el mapa de hoy</h2>
+    <a class="go" href="./?lang=es" data-open>Abrir Trading Graph</a>
+  </section>
+</main>
+
+<footer class="wrap">
+  <p>Los indicadores son estimaciones para ordenar la información. Nada de lo que muestra Trading Graph es un consejo de
+  inversión. En los Estados Unidos los datos en vivo de Binance no están disponibles.</p>
+  <p>Basado en <a href="https://github.com/outlinersclub-cpu/outliners-charts">Outliners Charts</a> (AGPL-3.0) y en el motor de
+  gráficos <a href="https://velacharts.dev">Vela</a> de LuxAlgo. No está afiliado a TradingView, Binance ni Hyperliquid.
+  <a href="https://github.com/V3ndetta96/trading-graph">Código fuente</a>.</p>
+</footer>
+
+<script>
+  // Whoever opens the app from here does not see this page again (index.html checks it).
+  for (const a of document.querySelectorAll('[data-open]')) {
+    a.addEventListener('click', () => {
+      try { localStorage.setItem('oc.welcomed', '1'); } catch (e) { /* the «?lang» in the link is enough */ }
+    });
+  }
+</script>
+<script>
+  // Copy buttons of the donation addresses.
+  for (const b of document.querySelectorAll('[data-copy]')) {
+    const label = b.textContent;
+    b.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = '¡Copiada!'; }
+      catch (e) { window.getSelection().selectAllChildren(b.previousElementSibling); }
+      setTimeout(() => (b.textContent = label), 1800);
+    });
+  }
+</script>
+</body>
+</html>

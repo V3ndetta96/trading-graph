@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b0f17">
+<title>How to read them · Trading Graph</title>
+<link rel="canonical" href="https://v3ndetta96.github.io/trading-graph/guide.html">
+<link rel="alternate" hreflang="en" href="https://v3ndetta96.github.io/trading-graph/guide.html">
+<link rel="alternate" hreflang="es" href="https://v3ndetta96.github.io/trading-graph/guia.html">
+<link rel="icon" href="favicon.svg">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+  :root { --bg: #0b0f17; --panel: #121826; --line: #262c40; --fg: #e6e9f2; --muted: #8a93ad; --accent: #3b82f6;
+          --green: #2ebd85; --red: #f6465d; --amber: #f5a623; --violet: #a78bfa; }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header.top { position: sticky; top: 0; z-index: 2; display: flex; gap: 12px; align-items: center; padding: 10px 16px;
+               background: rgba(11, 15, 23, 0.94); border-bottom: 1px solid var(--line); backdrop-filter: blur(6px); }
+  header.top a.back { color: var(--fg); text-decoration: none; font-weight: 600; white-space: nowrap; }
+  header.top nav { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin-left: auto; }
+  header.top nav a { color: var(--muted); text-decoration: none; font-size: 14px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; white-space: nowrap; }
+  header.top nav a:hover { color: var(--fg); border-color: var(--accent); }
+  main { max-width: 820px; margin: 0 auto; padding: 8px 18px 80px; }
+  h1 { font-size: 28px; line-height: 1.25; margin: 28px 0 8px; }
+  h2 { font-size: 23px; margin: 52px 0 6px; padding-top: 12px; border-top: 1px solid var(--line); }
+  h3 { font-size: 18px; margin: 30px 0 4px; }
+  h2, h3 { scroll-margin-top: 64px; } /* below the sticky bar when jumping from the index */
+  p, li { color: #cfd5e4; }
+  .lead { font-size: 17px; color: var(--fg); }
+  .muted { color: var(--muted); }
+  a { color: #7fb0ff; }
+  figure { margin: 18px 0 8px; }
+  figure img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 8px; }
+  /* Size known before the picture loads, so jumping to a section lands where it should. */
+  figure img { aspect-ratio: 1440 / 860; }
+  @media (max-width: 700px) { figure img { aspect-ratio: 1082 / 2202; max-height: 80vh; object-fit: contain; } }
+  figcaption { font-size: 14px; color: var(--muted); margin-top: 6px; }
+  dl { display: grid; grid-template-columns: 120px 1fr; gap: 6px 14px; margin: 10px 0; }
+  dt { color: var(--muted); font-size: 14px; padding-top: 2px; }
+  dd { margin: 0; }
+  @media (max-width: 560px) { dl { grid-template-columns: 1fr; gap: 0; } dt { margin-top: 8px; } h1 { font-size: 24px; } }
+  .open { display: inline-block; margin: 6px 0 2px; padding: 7px 14px; border-radius: 6px; background: var(--accent); color: #fff; text-decoration: none; font-weight: 600; font-size: 15px; }
+  .note { border-left: 3px solid var(--amber); background: var(--panel); padding: 10px 14px; border-radius: 0 6px 6px 0; margin: 16px 0; }
+  .note p { margin: 4px 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 15px; margin: 10px 0; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+  .g { color: var(--green); } .r { color: var(--red); } .a { color: var(--amber); } .v { color: var(--violet); }
+  .toc { columns: 2; column-gap: 28px; padding-left: 18px; }
+  @media (max-width: 560px) { .toc { columns: 1; } }
+  footer { margin-top: 60px; color: var(--muted); font-size: 14px; }
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="back" href="./?lang=en">← Trading Graph</a>
+  <nav>
+    <a href="#ciclo-minero">Mining cycle</a>
+    <a href="#derivados">Derivatives</a>
+    <a href="#liquidez">Liquidity</a>
+    <a href="#tablero">Dashboard</a>
+    <a href="#combinar">Combine</a>
+    <a href="guia.html" lang="es" hreflang="es">Español</a>
+  </nav>
+</header>
+<main>
+<h1>How to read the indicators</h1>
+<p class="lead">Trading Graph adds four pages with indicators TradingView does not have: the cost of
+producing Bitcoin, the market's leverage, where the liquidations are, and a dashboard with the daily
+reading. This guide explains what each one measures, how to read it and where it stops working.</p>
+<p>The screenshots show the app with real data from <span id="fecha">December 18, 2026</span>.
+The pages open from the <b>Page</b> button in the top bar (on a phone, in the ⋮ menu).
+Each one keeps its own setup, so your main chart does not change.</p>
+
+<div class="note">
+  <p><b>Before you start.</b> Several of these indicators are estimates built on assumptions (the price of
+  electricity, typical leverage). They help to place zones and context, not to predict an exact price.
+  None of them is investment advice: read them together and with your own risk rules.</p>
+</div>
+
+<ul class="toc">
+  <li><a href="#costo">Production cost</a></li>
+  <li><a href="#etapas">Cycle stages</a></li>
+  <li><a href="#ribbons">Hash Ribbons</a></li>
+  <li><a href="#puell">Puell bands</a></li>
+  <li><a href="#oi">Aggregated open interest</a></li>
+  <li><a href="#funding">Funding and basis</a></li>
+  <li><a href="#cvd">Spot and perpetual CVD</a></li>
+  <li><a href="#extras-deriv">Longs/shorts and live liquidations</a></li>
+  <li><a href="#mapa">Liquidation map (estimated)</a></li>
+  <li><a href="#perfil">Liquidation profile</a></li>
+  <li><a href="#hyperliquid">Real liquidations (Hyperliquid)</a></li>
+  <li><a href="#lectura">Daily reading</a></li>
+  <li><a href="#stablecoins">Stablecoin supply</a></li>
+  <li><a href="#liquidez-global">Global liquidity</a></li>
+  <li><a href="#alertas">Alerts</a></li>
+  <li><a href="#combinar">How to combine them</a></li>
+</ul>
+
+<!-- ─────────────────────────────── Mining cycle ─────────────────────────────── -->
+<h2 id="ciclo-minero">Mining cycle page</h2>
+<p>Daily BTC on a log scale. It answers a long-term question: is the price expensive or cheap compared
+with what it costs to produce, and where are we in the halving cycle?</p>
+<a class="open" href="./?lang=en&amp;pagina=ciclo-minero">Open Mining cycle</a>
+<figure>
+  <picture>
+    <source media="(max-width: 700px)" srcset="guide/ciclo-minero-celular.jpg">
+    <img src="guide/ciclo-minero-escritorio.jpg" alt="Mining cycle page: BTC price with the production cost, the stage background and the Hash Ribbons" width="1440" height="860" loading="lazy">
+  </picture>
+  <figcaption id="cap-ciclo">December 18, 2026: BTC closed at 45,742, below the average fleet's cost (51,062) and above the difficulty floor (38,520); new machines produce at 22,723. Stage «Capitulation», price / cost 0.9×. Below, the Hash Ribbons in capitulation since early December.</figcaption>
+</figure>
+
+<h3 id="costo">BTC production cost</h3>
+<dl>
+  <dt>What it measures</dt>
+  <dd>How much electricity it costs a miner to produce one bitcoin, with three models: the <b>average fleet</b>
+  (red line), <b>new machines</b> (yellow, the most efficient) and the <b>difficulty floor</b>
+  (white), which does not depend on the price of power. A band is shaded between them.</dd>
+  <dt>How to read it</dt>
+  <dd>With the price <b>above</b> the average fleet, most miners make money. When the price
+  <b>falls below</b>, many miners work at a loss: historically these were capitulation zones and, seen over
+  the long term, low prices. Below the new machines' cost almost nobody makes money, and that has been
+  exceptional. The «Price / cost» value says how many times the cost the price is.</dd>
+  <dt>Limits</dt>
+  <dd>It assumes 0.05 USD per kWh and 20 J/TH average efficiency (with worse machines in earlier years). Both
+  can be changed in the indicator's settings. It does not include machines or staff: it is the electricity
+  cost, a floor, not the total cost.</dd>
+</dl>
+
+<h3 id="etapas">Cycle stages</h3>
+<dl>
+  <dt>What it measures</dt>
+  <dd>Which stage of the four-year cycle we are in, from the time since the last halving and the ratio
+  between price and cost. It colors the background and shows a table (bottom right) with the stage, the days
+  since the halving, the days left to the next one and the price / cost.</dd>
+  <dt>How to read it</dt>
+  <dd><span class="g">Post-halving expansion</span> (0–12 months), <span class="a">historical top zone</span>
+  (12–18), <span class="r">bear market</span> (18–30), <span style="color:#3b82f6">accumulation</span> (30 onwards) and
+  <span class="v">capitulation</span> whenever the price is below the fleet's cost.</dd>
+  <dt>Limits</dt>
+  <dd>There have been only four cycles: it is a historical pattern, not a law. The months of each stage come from past cycles.</dd>
+</dl>
+
+<h3 id="ribbons">Hash Ribbons</h3>
+<dl>
+  <dt>What it measures</dt>
+  <dd>Two averages of the hashrate (the network's computing power): 30 days against 60 days.</dd>
+  <dt>How to read it</dt>
+  <dd>When the 30-day one drops below the 60-day one, miners are switching machines off: <b>capitulation</b> (red zone).
+  The cross back up, the <b>recovery</b> (green arrow), has been one of the most quoted buy signals, because it marks
+  the end of the miners' forced selling.</dd>
+  <dt>Limits</dt>
+  <dd>It is late by definition (30- and 60-day averages) and gives few signals per cycle.</dd>
+</dl>
+
+<h3 id="puell">Puell bands <span class="muted">(in My indicators → Mining cycle)</span></h3>
+<p>The miners' daily income divided by its one-year average, turned into prices. The low band marks where miners
+earn much less than usual (bottom zones in earlier cycles); the high one is off by default because it stretches the
+scale. Add it over the price when you want that context.</p>
+
+<!-- ─────────────────────────────── Derivatives ─────────────────────────────── -->
+<h2 id="derivados">Derivatives page</h2>
+<p>BTCUSDT perpetual on 4 hours, with Binance and Hyperliquid added up. It answers: how much leverage is
+there, on which side, and who is pushing the price?</p>
+<a class="open" href="./?lang=en&amp;pagina=derivados">Open Derivatives</a>
+<figure>
+  <picture>
+    <source media="(max-width: 700px)" srcset="guide/derivados-celular.jpg">
+    <img src="guide/derivados-escritorio.jpg" alt="Derivatives page: price with open interest, funding and CVD panels" width="1440" height="860" loading="lazy">
+  </picture>
+  <figcaption id="cap-deriv">Top to bottom: 4 h price, aggregated open interest (it fell from about 9 B to 7 B in the December 4 drop: a deleveraging), annual funding (about 6.6 %, below neutral) and spot CVD (blue) and perpetual CVD (orange): in the drop the perpetual one collapsed while spot barely moved, so the selling came mostly from derivatives.</figcaption>
+</figure>
+
+<h3 id="oi">Aggregated open interest</h3>
+<dl>
+  <dt>What it measures</dt>
+  <dd>The dollar value of all open perpetual contracts on Binance and Hyperliquid.</dd>
+  <dt>How to read it</dt>
+  <dd>If it rises with the price, new leverage is coming in: the trend has fuel, but there are also more
+  positions to liquidate if it turns. If it rises while the price goes sideways, the risk of a sweep to one side
+  builds up. A sharp drop is a deleveraging: mass closes or liquidations, which often clean up the market.</dd>
+  <dt>Limits</dt>
+  <dd>Hyperliquid publishes no history: one snapshot a day is kept since 2026-12-19, and before that its share is estimated.</dd>
+</dl>
+
+<h3 id="funding">Funding and basis</h3>
+<dl>
+  <dt>What it measures</dt>
+  <dd>Funding is what longs pay shorts (or the other way round) to keep the perpetual tied to the spot price.
+  It is shown annualized and weighted by each exchange's open interest. The basis (off by default) is the gap
+  between the perpetual's price and spot.</dd>
+  <dt>How to read it</dt>
+  <dd>The dotted line at 10.95 % a year is Binance's base rate (0.01 % every 8 hours): there the market is
+  neutral. <span class="r">Above 30 %</span> there are too many longs paying a lot, which tends to come before
+  drops that sweep them. <span class="g">Negative</span>: the market is loaded with shorts, who can get
+  trapped if the price rises (short squeeze).</dd>
+  <dt>Limits</dt>
+  <dd>Funding can stay high for weeks in a strong trend: it is a sign of excess, not of exact timing.</dd>
+</dl>
+
+<h3 id="cvd">Spot and perpetual CVD</h3>
+<dl>
+  <dt>What it measures</dt>
+  <dd>Cumulative volume delta: aggressive buys (at market) minus aggressive sells, added up candle by
+  candle, separately for Binance spot and perpetuals.</dd>
+  <dt>How to read it</dt>
+  <dd>Divergences are what matters. If the price rises while spot CVD falls, derivatives are pushing the rise and
+  it tends to be weaker. If the price falls but spot CVD rises, buyers are absorbing the selling. Spot and
+  perpetuals moving the same way give a firmer reading.</dd>
+  <dt>Limits</dt>
+  <dd>It is cumulative: the level does not matter, the slope and how it compares with the price do.</dd>
+</dl>
+
+<h3 id="extras-deriv">Longs/shorts, live liquidations and basis <span class="muted">(in My indicators → Derivatives)</span></h3>
+<p><b>Long/short ratio</b>: how many Binance accounts are long for each one that is short. At the extremes it reads
+the other way: a huge number of long accounts often means the crowd is on one side and the price goes to get them.
+<b>Liquidations</b>: bars of longs and shorts liquidated per candle, since the app was opened (Binance only streams
+them live). <b>Basis</b>: the perpetual's premium over spot in its own panel.</p>
+
+<!-- ─────────────────────────────── Liquidity ─────────────────────────────── -->
+<h2 id="liquidez">Liquidity page</h2>
+<p>BTCUSDT perpetual on 1 hour with the liquidation map behind the candles. It answers: where are the
+prices at which many leveraged positions would be closed by force?</p>
+<a class="open" href="./?lang=en&amp;pagina=liquidez">Open Liquidity</a>
+<figure>
+  <picture>
+    <source media="(max-width: 700px)" srcset="guide/liquidez-celular.jpg">
+    <img src="guide/liquidez-escritorio.jpg" alt="Liquidity page: heatmap of estimated liquidations with the profile on the right" width="1440" height="860" loading="lazy">
+  </picture>
+  <figcaption id="cap-liq">BTC on 1 h at 45,716: above, short clusters near 47,300 and 49,000; below, long clusters near 42,200 and 41,200. Up to the visible edge they add up to 371 M in shorts and 328 M in longs.</figcaption>
+</figure>
+
+<h3 id="mapa">Liquidation map (estimated)</h3>
+<dl>
+  <dt>What it measures</dt>
+  <dd>How much money would be liquidated at each price, estimated from Binance's open interest: each increase is
+  taken as new positions, spread across 5×, 10×, 25×, 50× and 100×, and each one waits at its liquidation price.
+  The brighter (green, yellow), the more money.</dd>
+  <dt>How to read it</dt>
+  <dd>Above the price are the <b>shorts</b> (liquidated if it rises) and below, the <b>longs</b> (if it falls). The price
+  tends to go for the bright zones: forced orders sit there and push the move, which often runs out of steam afterwards.
+  When a candle crosses a zone, that zone is erased (it was liquidated); that is why there is a dark gap near the price.
+  The color scale adapts to what is on screen.</dd>
+  <dt>Limits</dt>
+  <dd>It is a model, the same approach as the commercial maps: it shows where leverage built up, not real
+  positions. Use it to place zones, not levels to the dollar.</dd>
+</dl>
+
+<h3 id="perfil">Liquidation profile</h3>
+<p>To the right of the last candle, the two «mountains» are today's column of the map: how much would be liquidated at each
+price right now, shorts above and longs below, in violet. The <span class="g">green line</span> and the
+<span style="color:#ff7043">orange</span> one add up what gets liquidated from the price outwards, and the totals
+next to the price («▲ Shorts», «▼ Longs») are that sum up to the visible edge. The dotted lines mark the biggest
+cluster above and below. If one side has much more than the other, the price has more «pull» towards that side.</p>
+
+<h3 id="hyperliquid">Real liquidations (Hyperliquid) <span class="muted">(in Indicators → Liquidity)</span></h3>
+<figure>
+  <picture>
+    <source media="(max-width: 700px)" srcset="guide/liquidez-hyperliquid-celular.jpg">
+    <img src="guide/liquidez-hyperliquid-escritorio.jpg" alt="Map of real Hyperliquid liquidations" width="1440" height="860" loading="lazy">
+  </picture>
+  <figcaption id="cap-hl">Hyperliquid's largest accounts (33 % of its open interest): 452 M in longs against 225 M in shorts, with the biggest long cluster near 33,900. The map fills to the left with one snapshot every 6 hours.</figcaption>
+</figure>
+<dl>
+  <dt>What it measures</dt>
+  <dd>On Hyperliquid positions are public. Every 6 hours the 3000 largest accounts are read and the value of each
+  position is added at its real liquidation price. The title says what share of open interest those accounts
+  cover (about a third).</dd>
+  <dt>How to read it</dt>
+  <dd>Like the estimated map, but with real data. Zones that show up on both maps are the most reliable.</dd>
+  <dt>Limits</dt>
+  <dd>It is a snapshot every 6 hours, not live, and it covers the large accounts, not all of them.</dd>
+</dl>
+
+<!-- ─────────────────────────────── Dashboard ─────────────────────────────── -->
+<h2 id="tablero">Dashboard page</h2>
+<p>Daily BTC with everything summed up in a table, the liquidation map behind and two liquidity panels.
+It is the page to check once a day.</p>
+<a class="open" href="./?lang=en&amp;pagina=tablero">Open Dashboard</a>
+<figure>
+  <picture>
+    <source media="(max-width: 700px)" srcset="guide/tablero-celular.jpg">
+    <img src="guide/tablero-escritorio.jpg" alt="Dashboard page: Daily reading table, liquidation map and stablecoin and global liquidity panels" width="1440" height="860" loading="lazy">
+  </picture>
+  <figcaption id="cap-tablero">The «Daily reading» table of 12/18, the daily map with its profile, and below the stablecoins (−1.6 % in 30 days, almost flat over 7) and global liquidity (124 trillion USD, −0.6 % in 30 days).</figcaption>
+</figure>
+
+<h3 id="lectura">Daily reading</h3>
+<table>
+  <tr><th>Row</th><th>How to read it</th></tr>
+  <tr><td>Production cost</td><td>Below 1× the cost: capitulation. From 1× to 1.5×: cheap zone. Over 3×: expensive.</td></tr>
+  <tr><td>Cycle stage</td><td>The same as on the Mining cycle page.</td></tr>
+  <tr><td>Hash Ribbons</td><td>«Capitulation»: miners are switching machines off. «Normal»: the hashrate is growing.</td></tr>
+  <tr><td>Funding</td><td>Over 30 % a year: too many longs. Negative: shorts pay. Around 10.95 %: neutral.</td></tr>
+  <tr><td>Open interest</td><td>Its 7-day change: up, leverage is coming in; down, it is leaving.</td></tr>
+  <tr><td>Stablecoins</td><td>30-day change: growing, new money is coming into crypto.</td></tr>
+  <tr><td>Global liquidity</td><td>30-day change of the M2 of 21 economies plus stablecoins.</td></tr>
+  <tr><td>Liquidations</td><td>Points to the map and the profile: where the zones to go for are.</td></tr>
+</table>
+
+<h3 id="stablecoins">Stablecoin supply</h3>
+<p>Digital dollars in circulation (USDT, USDC and the rest), from DefiLlama. The columns are the 30-day change and
+the line the 7-day one. When it grows, new money ready to buy is coming into the ecosystem; when it shrinks, it is
+leaving. The trend matters, not the level. You can view the total, USDT or USDC.</p>
+
+<h3 id="liquidez-global">Global liquidity (M2 + stablecoins)</h3>
+<p>The money supply of 21 economies converted to dollars, plus stablecoins, in trillions of USD. Growing global
+liquidity tends to go with risk assets a few weeks later; with «Lead (days)» the line shifts right to compare it with
+today's price. M2 is published once a month, so between months the line moves mostly with exchange rates. It is
+background context, for weeks or months, not days.</p>
+
+<h3 id="alertas">Alerts</h3>
+<p>With the app open on the Dashboard, the table notifies you (notification, sound, bell and the Alerts log) when the
+price crosses the production cost, funding passes 30 % a year or turns negative, the cycle stage changes, miners
+recover or stablecoins change trend. There is no server: with the app closed, they do not arrive. Turn them off in the
+table's settings or in Alerts.</p>
+
+<!-- ─────────────────────────────── Combine ─────────────────────────────── -->
+<h2 id="combinar">How to combine them</h2>
+<p>No indicator is enough on its own. An orderly way to read them, from slow to fast:</p>
+<ol>
+  <li><b>Background</b> (weeks or months): cycle stage, price against cost, Hash Ribbons and global liquidity.
+  Is the wind behind you or in your face?</li>
+  <li><b>Positioning</b> (days): funding, open interest and longs/shorts. Is one side overcrowded?</li>
+  <li><b>Zones</b> (hours): the liquidation map and profile. Where is the stronger pull?</li>
+  <li><b>Confirmation</b>: the CVD. Who is pushing the move, spot or derivatives?</li>
+</ol>
+<h3>Example: the reading of December 18, 2026</h3>
+<table>
+  <tr><th>What</th><th>Value</th><th>Reading</th></tr>
+  <tr><td>Price / cost</td><td>45,742 / 51,062 = 0.9×</td><td class="v">Below the fleet's cost: miners at a loss</td></tr>
+  <tr><td>Stage</td><td>Capitulation, 972 days after the halving</td><td>By time it would be «accumulation»; the price below cost marks it as capitulation</td></tr>
+  <tr><td>Hash Ribbons</td><td>986 vs 1001 EH/s</td><td class="r">Capitulation: no recovery yet</td></tr>
+  <tr><td>Funding</td><td>+6.8 % a year</td><td>Neutral, no excess of longs</td></tr>
+  <tr><td>Open interest</td><td>7.5 B, +3.7 % in 7 days</td><td>Some leverage is coming back after the Dec 4 flush</td></tr>
+  <tr><td>Stablecoins</td><td>282.5 B, −1.6 % in 30 days</td><td class="r">Money is leaving, though it is almost flat over 7 days</td></tr>
+  <tr><td>Global liquidity</td><td>124 T, −0.6 % in 30 days</td><td class="r">Headwind</td></tr>
+  <tr><td>Liquidations</td><td>Shorts 47,300 and 49,000; longs 42,200 and 41,200</td><td>Nearby zones on both sides, no clear pull</td></tr>
+</table>
+<p>Read in order: the <b>background</b> is capitulation (price below cost, miners switching off and liquidity
+leaving), which in earlier cycles was a low-price zone seen over the long term, but without the signal that
+historically marked the end: the Hash Ribbons recovery. <b>Positioning</b> is calm (neutral funding, open interest
+slowly recovering). In the <b>zones</b>, the estimated map has liquidity on both sides at similar distances, and the
+Hyperliquid one shows more longs than shorts, with its biggest cluster far away, near 33,900.</p>
+<p>What would change the reading: the Hash Ribbons recovering, stablecoins growing again or the price taking back the
+production cost (all three send alerts from the Dashboard). It is a way to organize the information, not a
+recommendation.</p>
+
+<footer>
+  <p>Technical detail for each indicator (in Spanish): <code>docs/CICLO-MINERO.md</code>, <code>docs/DERIVADOS.md</code>,
+  <code>docs/LIQUIDEZ.md</code> and <code>docs/TABLERO.md</code> in the repository. The screenshots are redone with
+  the «Capturas del tutorial» task in GitHub Actions.</p>
+  <p><a href="./?lang=en">Back to Trading Graph</a></p>
+</footer>
+</main>
+</body>
+</html>

@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="es">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <meta name="color-scheme" content="dark light" />
+        <meta name="description" content="Gráficos de cripto en vivo, indicadores y Pine Script. Uso personal." />
+        <meta name="theme-color" content="#0B0F17" />
+        <title>Trading Graph</title>
+        <link rel="canonical" href="https://v3ndetta96.github.io/trading-graph/" />
+        <link rel="icon" href="/trading-graph/favicon.svg" type="image/svg+xml" />
+        <link rel="manifest" href="/trading-graph/manifest.webmanifest" />
+        <link rel="apple-touch-icon" href="/trading-graph/icons/apple-touch-icon.png" />
+        <meta name="mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+        <meta name="apple-mobile-web-app-title" content="Trading Graph" />
+        <script>
+            // First visit: the welcome page (public/bienvenida.html, or welcome.html for a browser not in
+            // Spanish) instead of an empty chart.
+            // Not for someone who already used the app (anything saved), opened a page or link
+            // with parameters, or launched the installed app.
+            try {
+                var used = Object.keys(localStorage).some(function (k) {
+                    return k.indexOf('oc.') === 0 || k.indexOf('outliners-charts') === 0;
+                });
+                var installed = window.matchMedia && window.matchMedia('(display-mode: standalone)').matches;
+                var es = (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language]).some(function (l) {
+                    return /^es\b/i.test(l || '');
+                });
+                // Search engines are not sent there either: their crawler is a first visit in English, so
+                // the app's own address would look like a copy of welcome.html (Search Console marked
+                // welcome.html «duplicada»). Each page keeps its own address (rel=canonical on each).
+                var bot = /bot|crawl|spider|slurp|mediapartners|lighthouse/i.test(navigator.userAgent || '');
+                if (!used && !installed && !bot && !location.search && !location.hash) location.replace(es ? 'bienvenida.html' : 'welcome.html');
+            } catch (e) {
+                /* no storage: straight to the app */
+            }
+        </script>
+      <script type="module" crossorigin src="/trading-graph/assets/index-Bg47A61W.js"></script>
+      <link rel="stylesheet" crossorigin href="/trading-graph/assets/index-NKqbIeV9.css">
+    </head>
+    <body>
+        <div id="app" aria-label="Trading Graph"></div>
+        <div id="oc-splash" role="status" aria-live="polite">
+            <div class="oc-splash-inner">
+                <img class="oc-splash-logo" src="/trading-graph/favicon.svg" alt="" width="84" height="84" />
+                <div class="oc-splash-title">Trading Graph</div>
+                <div class="oc-splash-bar" aria-hidden="true"></div>
+                <div class="oc-splash-sub">Conectando con los mercados…</div>
+            </div>
+        </div>
+        <script>
+            // The loading line in English when the app will open in English (src/app/i18n.ts).
+            try {
+                var q = new URLSearchParams(location.search).get('lang');
+                var saved = JSON.parse(localStorage.getItem('oc.lang') || 'null');
+                var lang = q === 'es' || q === 'en' ? q : saved === 'es' || saved === 'en' ? saved : (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language]).some(function (l) { return /^es\b/i.test(l || ''); }) ? 'es' : 'en';
+                if (lang === 'en') document.querySelector('.oc-splash-sub').textContent = 'Connecting to the markets…';
+            } catch (e) {
+                /* keeps the Spanish line */
+            }
+        </script>
+    </body>
+</html>

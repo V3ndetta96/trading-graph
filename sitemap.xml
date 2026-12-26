@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url>
+    <loc>https://v3ndetta96.github.io/trading-graph/welcome.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://v3ndetta96.github.io/trading-graph/welcome.html"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://v3ndetta96.github.io/trading-graph/bienvenida.html"/>
+  </url>
+  <url>
+    <loc>https://v3ndetta96.github.io/trading-graph/bienvenida.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://v3ndetta96.github.io/trading-graph/welcome.html"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://v3ndetta96.github.io/trading-graph/bienvenida.html"/>
+  </url>
+  <url>
+    <loc>https://v3ndetta96.github.io/trading-graph/guide.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://v3ndetta96.github.io/trading-graph/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://v3ndetta96.github.io/trading-graph/guia.html"/>
+  </url>
+  <url>
+    <loc>https://v3ndetta96.github.io/trading-graph/guia.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://v3ndetta96.github.io/trading-graph/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://v3ndetta96.github.io/trading-graph/guia.html"/>
+  </url>
+  <url>
+    <loc>https://v3ndetta96.github.io/trading-graph/</loc>
+  </url>
+</urlset>
